@@ -97,14 +97,26 @@ export default function App() {
   }, [notificationTime, notificationsEnabled])
   useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || !notificationsEnabled) return
+    if (!Capacitor.isNativePlatform()) return
     let cancelled = false
     const syncNotifications = async () => {
       try {
+        // Primeiro remove avisos antigos para respeitar desativação,
+        // plantas finalizadas e alterações no horário escolhido.
+        const pending = await LocalNotifications.getPending()
+        const oldIds = pending.notifications
+          .filter(item => item.extra?.kind === 'daily-watering')
+          .map(item => ({ id: item.id }))
+        if (oldIds.length) await LocalNotifications.cancel({ notifications: oldIds })
+        if (cancelled || !notificationsEnabled) return
+
+        const activePlants = data.plants.filter(plant => plant.status !== 'Finalizado')
+        if (!activePlants.length) return
+
         let permission = await LocalNotifications.checkPermissions()
         if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions()
         if (cancelled || permission.display !== 'granted') return
-        const activePlants = data.plants.filter(plant => plant.status !== 'Finalizado')
+
         const notifications = activePlants.map(plant => ({
           id: Math.abs(Number(plant.id) % 2000000000) || 1,
           title: 'Hora de cuidar do seu ' + plant.name,
@@ -112,12 +124,7 @@ export default function App() {
           schedule: { on: { hour: Number(notificationTime.split(':')[0]), minute: Number(notificationTime.split(':')[1]) }, every: 'day', allowWhileIdle: true },
           extra: { plantId: plant.id, kind: 'daily-watering' }
         }))
-        const pending = await LocalNotifications.getPending()
-        const oldIds = pending.notifications
-          .filter(item => item.extra?.kind === 'daily-watering')
-          .map(item => ({ id: item.id }))
-        if (oldIds.length) await LocalNotifications.cancel({ notifications: oldIds })
-        if (notifications.length) await LocalNotifications.schedule({ notifications })
+        if (!cancelled && notifications.length) await LocalNotifications.schedule({ notifications })
       } catch (error) {
         console.warn('Não foi possível configurar as notificações locais:', error)
       }
