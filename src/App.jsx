@@ -41,7 +41,7 @@ const careTypes = [
 ]
 const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'' })
 const firstDayValue = value => {
-  const match = String(value || '').match(/\\d+/)
+  const match = String(value || '').match(/\d+/)
   return match ? Number(match[0]) : null
 }
 
@@ -212,7 +212,7 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
     loadPlanilhaCultivos().then(rows => {
       if (active) setItems(rows.map((row,index) => ({
         ...row,
-        id: String(index + 1) + '-' + row.name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),
+        id: String(index + 1) + '-' + row.name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),
         category: row.group
       })))
     }).catch(() => { if (active) setLoadError(true) })
