@@ -39,7 +39,27 @@ const careTypes = [
   { value:'Poda', icon:Scissors }, { value:'Colheita', icon:Apple },
   { value:'Observação', icon:BookOpen }
 ]
-const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'' })
+
+function compressPlantPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      const scale = Math.min(1, 1000 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(image.width * scale)
+      canvas.height = Math.round(image.height * scale)
+      const context = canvas.getContext('2d')
+      if (!context) { URL.revokeObjectURL(objectUrl); reject(new Error('Não foi possível processar a foto.')); return }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(objectUrl)
+      resolve(canvas.toDataURL('image/jpeg', 0.72))
+    }
+    image.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Não foi possível abrir esta imagem.')) }
+    image.src = objectUrl
+  })
+}
+const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'', photo:'' })
 const firstDayValue = value => {
   const match = String(value || '').match(/\d+/)
   return match ? Number(match[0]) : null
@@ -215,6 +235,8 @@ export default function App() {
       <label>Variedade<input placeholder="Ex.: Cereja" value={plantForm.variety} onChange={e=>setPlantForm({...plantForm,variety:e.target.value})}/></label>
       <label>Data do plantio<input type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
       <label>Local do plantio<input placeholder="Ex.: Canteiro do quintal" value={plantForm.location} onChange={e=>setPlantForm({...plantForm,location:e.target.value})}/></label>
+      <label>Foto do plantio<input type="file" accept="image/*" capture="environment" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const photo=await compressPlantPhoto(file);setPlantForm(prev=>({...prev,photo}))}catch{window.alert('Não foi possível carregar esta foto. Tente outra imagem.')}}}/></label>
+      {plantForm.photo && <div style={{display:'grid',gap:8}}><img src={plantForm.photo} alt="Prévia da foto do plantio" style={{width:'100%',maxHeight:180,objectFit:'cover',borderRadius:14}}/><button type="button" className="secondary-button" onClick={()=>setPlantForm(prev=>({...prev,photo:''}))}>Remover foto</button></div>}
       <div className="form-two"><label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label><label>Previsão de colheita (dias)<input type="number" min="1" max="500" value={plantForm.harvestDays} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value})}/></label></div>
       <label>Observações<textarea rows="3" placeholder="Anote detalhes do plantio..." value={plantForm.notes} onChange={e=>setPlantForm({...plantForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar plantio</button>
@@ -307,7 +329,7 @@ function PlantCard({plant,onOpen,onWater}) {
 function PlantDetails({plant,care,diary,tasks,onBack,onEdit,onDelete,onCare,onTask,onDiary,onTaskDone}) {
   const harvest = plusDays(plant.plantedAt,plant.harvestDays||90)
   return <section><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
-    <div className="detail-hero"><div className="detail-emoji">🌱</div><span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{plant.status||'Ativo'}</span></div>
+    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{plant.status||'Ativo'}</span></div>
     <div className="detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button></div>
     <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div><div><small>Colheita estimada</small><b>{formatDate(harvest)}</b></div><div><small>Intervalo de rega</small><b>A cada {plant.wateringDays||2} dias</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
     {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
