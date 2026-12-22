@@ -3,6 +3,8 @@ import { cultivos, categoriasCultivo } from './data/cultivos'
 import { perfisCultivo } from './data/perfisCultivo'
 import { fontesTecnicas } from './data/fontesTecnicas'
 import { loadPlanilhaCultivos } from './data/planilhaCultivos'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { Capacitor } from '@capacitor/core'
 
 const bibliotecaCultivos = cultivos.map(item => {
   const perfil = perfisCultivo[item.id]
@@ -83,6 +85,35 @@ export default function App() {
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
   useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let cancelled = false
+    const syncNotifications = async () => {
+      try {
+        let permission = await LocalNotifications.checkPermissions()
+        if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions()
+        if (cancelled || permission.display !== 'granted') return
+        const activePlants = data.plants.filter(plant => plant.status !== 'Finalizado')
+        const notifications = activePlants.map(plant => ({
+          id: Math.abs(Number(plant.id) % 2000000000) || 1,
+          title: 'Hora de cuidar do seu ' + plant.name,
+          body: 'Verifique a umidade do solo antes de regar.',
+          schedule: { on: { hour: 8, minute: 0 }, every: 'day', allowWhileIdle: true },
+          extra: { plantId: plant.id, kind: 'daily-watering' }
+        }))
+        const pending = await LocalNotifications.getPending()
+        const oldIds = pending.notifications
+          .filter(item => item.extra?.kind === 'daily-watering')
+          .map(item => ({ id: item.id }))
+        if (oldIds.length) await LocalNotifications.cancel({ notifications: oldIds })
+        if (notifications.length) await LocalNotifications.schedule({ notifications })
+      } catch (error) {
+        console.warn('Não foi possível configurar as notificações locais:', error)
+      }
+    }
+    syncNotifications()
+    return () => { cancelled = true }
+  }, [data.plants])
   useEffect(() => {
     const today = todayISO()
     setData(prev => {
