@@ -42,6 +42,18 @@ jobs:
       - name: Sincronizar Capacitor
         run: npx cap sync android
 
+      - name: Configurar permissão de alarmes Android
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+          if permission not in content:
+              content = content.replace('<application', permission + '\\n    <application', 1)
+              manifest.write_text(content)
+          PY
+
       - name: Compilar APK de teste
         working-directory: android
         run: |
