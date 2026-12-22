@@ -213,7 +213,7 @@ export default function App() {
   }
 
   const openNewPlant = () => { setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
-  const openEditPlant = (plant) => { setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant }); setModal('plant') }
+  const openEditPlant = (plant) => { setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant, plantingMode:plant.plantingMode || 'other' }); setModal('plant') }
   const savePlant = (e) => {
     e.preventDefault()
     if (!plantForm.name.trim()) return
