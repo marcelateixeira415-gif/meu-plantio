@@ -181,7 +181,7 @@ export default function App() {
         if (!window.confirm('Restaurar este backup? Os dados atuais deste aparelho serão substituídos pelos dados do arquivo.')) return
         const safeData = Object.fromEntries(keys.map(key => [key,Array.isArray(restored[key])?restored[key]:[]]))
         localStorage.setItem(STORAGE_KEY,JSON.stringify(safeData))
-        if (backup.preferences?.notificationTime && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(backup.preferences.notificationTime)) setNotificationTime(backup.preferences.notificationTime)
+        if (backup.preferences?.notificationTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(backup.preferences.notificationTime)) setNotificationTime(backup.preferences.notificationTime)
         if (typeof backup.preferences?.notificationsEnabled === 'boolean') setNotificationsEnabled(backup.preferences.notificationsEnabled)
         setData(safeData); setSelectedId(null); setModal('')
         window.alert('Backup restaurado. Confira seus plantios e registros.')
