@@ -63,6 +63,25 @@ export default function App() {
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
   useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
+  useEffect(() => {
+    const today = todayISO()
+    setData(prev => {
+      const dailyTasks = prev.plants
+        .filter(plant => plant.status !== 'Finalizado')
+        .filter(plant => !prev.tasks.some(task => task.plantId === plant.id && task.dailyWatering && task.date === today))
+        .map(plant => ({
+          id: Date.now() + Number(plant.id || 0) % 100000,
+          plantId: plant.id,
+          title: 'Verificar necessidade de rega de ' + plant.name,
+          type: 'Rega',
+          date: today,
+          notes: 'Lembrete diário. Verifique a umidade do solo antes de regar.',
+          dailyWatering: true,
+          done: false
+        }))
+      return dailyTasks.length ? { ...prev, tasks: [...dailyTasks, ...prev.tasks] } : prev
+    })
+  }, [])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
@@ -120,7 +139,29 @@ export default function App() {
     update('tasks', [{ ...taskForm, id:Date.now(), plantId:Number(taskForm.plantId)||null, done:false }, ...data.tasks])
     setModal('')
   }
-  const toggleTask = (id) => update('tasks', data.tasks.map(t=>t.id===id?{...t,done:!t.done}:t))
+  const toggleTask = (id) => {
+    const task = data.tasks.find(item => item.id === id)
+    if (!task) return
+    const completing = !task.done
+    setData(prev => {
+      const alreadyRecorded = prev.care.some(record => record.taskId === id)
+      const careRecord = completing && task.dailyWatering && !alreadyRecorded ? [{
+        id: Date.now() + 1,
+        taskId: id,
+        plantId: Number(task.plantId),
+        type: 'Rega',
+        date: task.date,
+        notes: 'Registro automático pelo lembrete diário de rega.',
+        createdAt: Date.now()
+      }] : []
+      return {
+        ...prev,
+        tasks: prev.tasks.map(item => item.id === id ? { ...item, done: completing } : item),
+        care: [...careRecord, ...prev.care],
+        plants: careRecord.length ? prev.plants.map(plant => plant.id === Number(task.plantId) ? { ...plant, lastWatered: task.date } : plant) : prev.plants
+      }
+    })
+  }
   const removeTask = (id) => update('tasks', data.tasks.filter(t=>t.id!==id))
   const openDiary = (plantId='') => { setDiaryForm({ plantId:String(plantId||''), date:todayISO(), title:'', notes:'' }); setModal('diary') }
   const saveDiary = (e) => {
