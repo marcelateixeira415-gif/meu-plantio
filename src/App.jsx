@@ -64,7 +64,7 @@ function compressPlantPhoto(file) {
     image.src = objectUrl
   })
 }
-const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'', photo:'' })
+const emptyPlant = () => ({ name:'', variety:'', plantingMode:'', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'', photo:'' })
 const firstDayValue = value => {
   const match = String(value || '').match(/\d+/)
   return match ? Number(match[0]) : null
@@ -225,18 +225,22 @@ export default function App() {
       const guide = cropGuides.find(item => item.name.toLocaleLowerCase('pt-BR') === plantForm.name.trim().toLocaleLowerCase('pt-BR'))
       if (guide) {
         const generated = []
-        const method = String(guide.plantingMethod || '').toLocaleLowerCase('pt-BR')
-        const isDirectSowing = /semeadura direta|semear diretamente|plantio direto|semeia direto|sementes direto/.test(method)
-        const harvestAnchor = String(guide.harvestAnchor || '').toLocaleLowerCase('pt-BR')
         const germination = firstDayValue(guide.germination)
         const harvest = firstDayValue(guide.harvest)
-        // A data cadastrada só serve como semeadura quando o método da biblioteca
-        // deixa claro que o cultivo começa por semeadura direta.
-        if (isDirectSowing && germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(plantForm.plantedAt,germination), notes:'Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.', done:false })
-        // Prazos após germinação ou transplantio não são contados da data de plantio.
-        // Colheita só ganha data automática quando a planilha confirma semeadura como marco
-        // e o método é semeadura direta. Outros marcos permanecem informativos na Biblioteca.
-        if (isDirectSowing && harvest && /semeadura/.test(harvestAnchor)) generated.push({ id:id+2, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,harvest), notes:'Prazo de referência: '+guide.harvest+'. Contagem a partir da semeadura; é uma estimativa.', done:false })
+        const transplantText = String(guide.transplant || '').toLocaleLowerCase('pt-BR')
+        const harvestAnchor = String(guide.harvestAnchor || '').toLocaleLowerCase('pt-BR')
+        const isSeedling = plantForm.plantingMode === 'seedling'
+        const sowingDate = isSeedling ? plantForm.sowingDate : plantForm.plantedAt
+        const transplantMatch = transplantText.match(/(\d+)\s*(?:-|a|–|até)\s*(\d+)?\s*dias?\s+ap[oó]s\s+germinar/)
+        const transplantDays = transplantMatch ? Number(transplantMatch[1]) : null
+        if (sowingDate && germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(sowingDate,germination), notes:'Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.', done:false })
+        if (isSeedling && sowingDate && germination && transplantDays) {
+          generated.push({ id:id+2, plantId:id, title:'Verificar se a muda está pronta para transplantio: '+guide.name, type:'Observação', date:plusDays(sowingDate,germination+transplantDays), notes:'Referência da biblioteca: '+guide.transplant+'. Confira o desenvolvimento da muda antes de levar ao canteiro.', done:false })
+        }
+        const harvestBase = /transplantio/.test(harvestAnchor)
+          ? (isSeedling ? plantForm.plantedAt : '')
+          : (/semeadura/.test(harvestAnchor) ? sowingDate : '')
+        if (harvestBase && harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(harvestBase,harvest), notes:'Prazo de referência: '+guide.harvest+'. Marco: '+guide.harvestAnchor+'. É uma estimativa; observe o desenvolvimento da planta.', done:false })
         if (generated.length) update('tasks', [...generated, ...data.tasks])
       }
     }
@@ -348,7 +352,13 @@ export default function App() {
     {modal==='plant' && <Modal title={editingId?'Editar plantio':'Adicionar plantio'} eyebrow="SEU JARDIM" onClose={()=>setModal('')}><form onSubmit={savePlant}>
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
       <label>Variedade<input placeholder="Ex.: Cereja" value={plantForm.variety} onChange={e=>setPlantForm({...plantForm,variety:e.target.value})}/></label>
-      <label>Data do plantio<input type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
+      <label>Como você plantou?
+        <select required value={plantForm.plantingMode || ''} onChange={e=>setPlantForm({...plantForm,plantingMode:e.target.value,sowingDate:e.target.value==='seedling'?(plantForm.sowingDate||plantForm.plantedAt):''})}>
+          <option value="">Selecione uma opção</option><option value="direct">Semeadura direta no local definitivo</option><option value="seedling">Muda produzida em sementeira e transplantada</option><option value="other">Outro método (maniva, estaca, divisão etc.)</option>
+        </select>
+      </label>
+      {plantForm.plantingMode === 'seedling' && <label>Data em que semeou na sementeira<input type="date" value={plantForm.sowingDate || ''} onChange={e=>setPlantForm({...plantForm,sowingDate:e.target.value})}/><small>Preencha para calcular germinação e previsão de transplantio. A data do plantio abaixo será a ida da muda ao local definitivo.</small></label>}
+      <label>{plantForm.plantingMode === 'seedling' ? 'Data do transplantio para o local definitivo' : 'Data da semeadura/plantio'}<input required type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
       <label>Local do plantio<input placeholder="Ex.: Canteiro do quintal" value={plantForm.location} onChange={e=>setPlantForm({...plantForm,location:e.target.value})}/></label>
       <label>Foto do plantio<input type="file" accept="image/*" capture="environment" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const photo=await compressPlantPhoto(file);setPlantForm(prev=>({...prev,photo}))}catch{window.alert('Não foi possível carregar esta foto. Tente outra imagem.')}}}/></label>
       {plantForm.photo && <div style={{display:'grid',gap:8}}><img src={plantForm.photo} alt="Prévia da foto do plantio" style={{width:'100%',maxHeight:180,objectFit:'cover',borderRadius:14}}/><button type="button" className="secondary-button" onClick={()=>setPlantForm(prev=>({...prev,photo:''}))}>Remover foto</button></div>}
