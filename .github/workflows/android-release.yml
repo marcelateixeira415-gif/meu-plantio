@@ -91,11 +91,11 @@ jobs:
           build_types = text.find("buildTypes {")
           if build_types < 0:
               raise SystemExit("Bloco buildTypes não encontrado em app/build.gradle.")
-          release = re.search(r"release\\s*\\{", text[build_types:])
+          release = re.search(r"release\s*\{", text[build_types:])
           if not release:
               raise SystemExit("Bloco release de buildTypes não encontrado em app/build.gradle.")
           start = build_types + release.end()
-          text = text[:start] + '\\n            signingConfig signingConfigs.release' + text[start:]
+          text = text[:start] + '\n            signingConfig signingConfigs.release' + text[start:]
           gradle.write_text(text)
           PY
 
