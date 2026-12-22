@@ -27,6 +27,7 @@ const plusDays = (date, days) => {
   d.setDate(d.getDate() + Number(days || 0))
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
+const formatMoney = (value) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(value)||0)
 const formatDate = (value) => value ? new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'short',year:'numeric'}).format(new Date(value+'T12:00:00')) : 'Não informada'
 const loadData = () => {
   try {
