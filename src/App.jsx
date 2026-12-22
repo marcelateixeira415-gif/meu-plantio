@@ -312,7 +312,7 @@ export default function App() {
         const harvestBase = /transplantio/.test(harvestAnchor)
           ? (isSeedling ? plantForm.plantedAt : '')
           : (/semeadura/.test(harvestAnchor) ? sowingDate : '')
-        if (harvestBase && harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(harvestBase,harvest), notes:'Prazo de referência: '+guide.harvest+'. Marco: '+guide.harvestAnchor+'. É uma estimativa; observe o desenvolvimento da planta.', done:false })
+        if (harvestBase && harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(harvestBase,harvest), notes:'Prazo de referência: '+guide.harvest+'. Marco: '+guide.harvestAnchor+'. É uma estimativa; observe o desenvolvimento da planta.', generatedHarvest:true, done:false })
         else if (plantForm.plantedAt && Number(plantForm.harvestDays) > 0) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,Number(plantForm.harvestDays)), notes:'Previsão calculada com o prazo informado no cadastro do plantio. É uma estimativa; observe o desenvolvimento da planta.', done:false })
         if (generated.length) update('tasks', [...generated, ...data.tasks])
       }
