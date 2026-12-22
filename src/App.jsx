@@ -166,7 +166,7 @@ export default function App() {
         }))
       return dailyTasks.length ? { ...prev, tasks: [...dailyTasks, ...prev.tasks] } : prev
     })
-  }, [])
+  }, [data.plants])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
@@ -272,6 +272,10 @@ export default function App() {
       const id = Date.now()
       const newPlant = { ...plantForm, id, status:'Ativo', createdAt:todayISO() }
       update('plants', [newPlant, ...plants])
+      const today = todayISO()
+      if (!data.tasks.some(task => task.plantId === id && task.dailyWatering && task.date === today)) {
+        update('tasks', [{ id:id+4, plantId:id, title:'Verificar necessidade de rega de '+newPlant.name, type:'Rega', date:today, notes:'Lembrete diário. Verifique a umidade do solo antes de regar.', dailyWatering:true, done:false }, ...data.tasks])
+      }
       const guide = cropGuides.find(item => item.name.toLocaleLowerCase('pt-BR') === plantForm.name.trim().toLocaleLowerCase('pt-BR'))
       if (guide) {
         const generated = []
@@ -291,6 +295,7 @@ export default function App() {
           ? (isSeedling ? plantForm.plantedAt : '')
           : (/semeadura/.test(harvestAnchor) ? sowingDate : '')
         if (harvestBase && harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(harvestBase,harvest), notes:'Prazo de referência: '+guide.harvest+'. Marco: '+guide.harvestAnchor+'. É uma estimativa; observe o desenvolvimento da planta.', done:false })
+        else if (plantForm.plantedAt && Number(plantForm.harvestDays) > 0) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,Number(plantForm.harvestDays)), notes:'Previsão calculada com o prazo informado no cadastro do plantio. É uma estimativa; observe o desenvolvimento da planta.', done:false })
         if (generated.length) update('tasks', [...generated, ...data.tasks])
       }
     }
