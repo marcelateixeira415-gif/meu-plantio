@@ -31,10 +31,10 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat('pt-BR', {day:'2-d
 const loadData = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
-    if (saved) return { plants: saved.plants || [], care: saved.care || [], tasks: saved.tasks || [], diary: saved.diary || [] }
+    if (saved) return { plants: saved.plants || [], care: saved.care || [], tasks: saved.tasks || [], diary: saved.diary || [], expenses: saved.expenses || [], revenues: saved.revenues || [] }
     const oldPlants = JSON.parse(localStorage.getItem('meu-plantio-plants') || '[]')
-    return { plants: oldPlants, care: [], tasks: [], diary: [] }
-  } catch { return { plants: [], care: [], tasks: [], diary: [] } }
+    return { plants: oldPlants, care: [], tasks: [], diary: [], expenses: [], revenues: [] }
+  } catch { return { plants: [], care: [], tasks: [], diary: [], expenses: [], revenues: [] } }
 }
 const careTypes = [
   { value:'Rega', icon:Droplets }, { value:'Adubação', icon:Shovel },
@@ -84,6 +84,8 @@ export default function App() {
   const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'' })
   const [taskForm, setTaskForm] = useState({ plantId:'', title:'', type:'Rega', date:todayISO(), notes:'' })
   const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
+  const [financeForm, setFinanceForm] = useState({ plantId:'', date:todayISO(), category:'Sementes', description:'', amount:'', notes:'' })
+  const [revenueForm, setRevenueForm] = useState({ plantId:'', date:todayISO(), description:'Venda da colheita', amount:'', quantity:'', notes:'' })
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
   useEffect(() => {
@@ -221,6 +223,10 @@ export default function App() {
   }
   const removeTask = (id) => update('tasks', data.tasks.filter(t=>t.id!==id))
   const openDiary = (plantId='') => { setDiaryForm({ plantId:String(plantId||''), date:todayISO(), title:'', notes:'' }); setModal('diary') }
+  const openExpense = () => { setFinanceForm({ plantId:'', date:todayISO(), category:'Sementes', description:'', amount:'', notes:'' }); setModal('expense') }
+  const openRevenue = () => { setRevenueForm({ plantId:'', date:todayISO(), description:'Venda da colheita', amount:'', quantity:'', notes:'' }); setModal('revenue') }
+  const saveExpense = (e) => { e.preventDefault(); const record={...financeForm,id:Date.now(),plantId:Number(financeForm.plantId)||null,amount:Number(String(financeForm.amount).replace(',','.'))}; if(record.amount<=0)return; update('expenses',[record,...(data.expenses||[])]); setModal('') }
+  const saveRevenue = (e) => { e.preventDefault(); const record={...revenueForm,id:Date.now(),plantId:Number(revenueForm.plantId)||null,amount:Number(String(revenueForm.amount).replace(',','.'))}; if(record.amount<=0)return; update('revenues',[record,...(data.revenues||[])]); setModal('') }
   const saveDiary = (e) => {
     e.preventDefault()
     if (!diaryForm.notes.trim() && !diaryForm.title.trim()) return
@@ -261,12 +267,13 @@ export default function App() {
         <button className="primary-button full-button" onClick={()=>openDiary()}><Plus size={17}/> Nova anotação</button>
         {data.diary.length ? <div className="record-list">{data.diary.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)} · {plants.find(p=>p.id===d.plantId)?.name||'Meu jardim'}</span><b>{d.title||'Anotação do cultivo'}</b><p>{d.notes}</p></article>)}</div> : <div className="empty"><BookOpen size={32}/><b>Seu diário está vazio</b><p>Conte como suas plantas estão crescendo.</p></div>}
       </section>}
+      {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Acompanhe os gastos e o dinheiro recebido com suas colheitas."/><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney((data.expenses||[]).reduce((sum,item)=>sum+Number(item.amount||0),0))}</b></div><div><small>Receitas</small><b>{formatMoney((data.revenues||[]).reduce((sum,item)=>sum+Number(item.amount||0),0))}</b></div><div><small>Saldo</small><b>{formatMoney((data.revenues||[]).reduce((sum,item)=>sum+Number(item.amount||0),0)-(data.expenses||[]).reduce((sum,item)=>sum+Number(item.amount||0),0))}</b></div></div><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Gastos registrados</h2>{(data.expenses||[]).length?(data.expenses||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><Record key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>p.id===item.plantId)?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{(data.revenues||[]).length?(data.revenues||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><Record key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>p.id===item.plantId)?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</section>}
       {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Ajuste os avisos do seu jardim."/><div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label style={{display:'flex',alignItems:'center',gap:10,marginTop:14}}><input type="checkbox" checked={notificationsEnabled} onChange={e=>setNotificationsEnabled(e.target.checked)}/> Ativar notificações diárias</label><label style={{display:'block',marginTop:14}}>Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)} style={{display:'block',marginTop:8}}/></label><p className="muted">O horário escolhido é salvo neste aparelho. O Android precisa permitir as notificações para que os avisos sejam entregues.</p></div><button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
-    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen],['Biblioteca',Flower2]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen],['Biblioteca',Flower2],['Financeiro',ClipboardList]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
 
     {modal==='plant' && <Modal title={editingId?'Editar plantio':'Adicionar plantio'} eyebrow="SEU JARDIM" onClose={()=>setModal('')}><form onSubmit={savePlant}>
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
@@ -294,6 +301,8 @@ export default function App() {
       <label>Observações<textarea rows="2" value={taskForm.notes} onChange={e=>setTaskForm({...taskForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar tarefa</button>
     </form></Modal>}
+    {modal==='expense' && <Modal title="Registrar gasto" eyebrow="FINANCEIRO" onClose={()=>setModal('')}><form onSubmit={saveExpense}><label>Plantio (opcional)<select value={financeForm.plantId} onChange={e=>setFinanceForm({...financeForm,plantId:e.target.value})}><option value="">Gasto geral</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Categoria<select value={financeForm.category} onChange={e=>setFinanceForm({...financeForm,category:e.target.value})}>{['Sementes','Mudas','Adubo','Esterco','Defensivos','Materiais','Mão de obra','Transporte','Outros'].map(x=><option key={x}>{x}</option>)}</select></label><label>Descrição<input required value={financeForm.description} onChange={e=>setFinanceForm({...financeForm,description:e.target.value})} placeholder="Ex.: Sementes de tomate"/></label><label>Valor (R$)<input required type="number" min="0.01" step="0.01" value={financeForm.amount} onChange={e=>setFinanceForm({...financeForm,amount:e.target.value})}/></label><label>Data<input type="date" value={financeForm.date} onChange={e=>setFinanceForm({...financeForm,date:e.target.value})}/></label><label>Observações<textarea rows="2" value={financeForm.notes} onChange={e=>setFinanceForm({...financeForm,notes:e.target.value})}/></label><button className="primary-button full-button" type="submit"><Check size={18}/> Salvar gasto</button></form></Modal>}
+    {modal==='revenue' && <Modal title="Registrar receita" eyebrow="COLHEITA E VENDAS" onClose={()=>setModal('')}><form onSubmit={saveRevenue}><label>Plantio (opcional)<select value={revenueForm.plantId} onChange={e=>setRevenueForm({...revenueForm,plantId:e.target.value})}><option value="">Receita geral</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Descrição<input required value={revenueForm.description} onChange={e=>setRevenueForm({...revenueForm,description:e.target.value})}/></label><label>Valor recebido (R$)<input required type="number" min="0.01" step="0.01" value={revenueForm.amount} onChange={e=>setRevenueForm({...revenueForm,amount:e.target.value})}/></label><label>Quantidade vendida (opcional)<input value={revenueForm.quantity} onChange={e=>setRevenueForm({...revenueForm,quantity:e.target.value})} placeholder="Ex.: 12 kg"/></label><label>Data<input type="date" value={revenueForm.date} onChange={e=>setRevenueForm({...revenueForm,date:e.target.value})}/></label><label>Observações<textarea rows="2" value={revenueForm.notes} onChange={e=>setRevenueForm({...revenueForm,notes:e.target.value})}/></label><button className="primary-button full-button" type="submit"><Check size={18}/> Salvar receita</button></form></Modal>}
     {modal==='diary' && <Modal title="Nova anotação" eyebrow="DIÁRIO DE CULTIVO" onClose={()=>setModal('')}><form onSubmit={saveDiary}>
       <label>Planta (opcional)<select value={diaryForm.plantId} onChange={e=>setDiaryForm({...diaryForm,plantId:e.target.value})}><option value="">Meu jardim</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>Data<input type="date" value={diaryForm.date} onChange={e=>setDiaryForm({...diaryForm,date:e.target.value})}/></label>
