@@ -46,7 +46,17 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for tentativa in 1 2 3; do
+            echo "Tentativa de compilação: $tentativa"
+            if ./gradlew assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$tentativa" -lt 3 ]; then
+              echo "A compilação falhou. Aguardando 30 segundos antes de tentar novamente..."
+              sleep 30
+            fi
+          done
+          exit 1
 
       - name: Disponibilizar APK para teste
         uses: actions/upload-artifact@v4
