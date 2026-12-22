@@ -221,3 +221,27 @@ body{font-size:16px}.brand strong{font-size:19px}.brand span{font-size:13px}.eye
 }
 .fab{bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
 @media(max-width:380px){.bottom-nav button{font-size:11px}}
+
+
+/* Temas claro e escuro do Meu Plantio */
+:root{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark;background:#111a14;color:#e5eee6}
+:root[data-theme="dark"] body{background:#111a14;color:#e5eee6}
+:root[data-theme="dark"] .app-shell{background:#17231b;color:#e5eee6}
+:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .bottom-nav,:root[data-theme="dark"] .top-menu,:root[data-theme="dark"] .top-menu button{background:#1e2d23;color:#e5eee6;border-color:#34483a}
+:root[data-theme="dark"] .brand span,:root[data-theme="dark"] .page-title p,:root[data-theme="dark"] .muted,:root[data-theme="dark"] .plant-info span,:root[data-theme="dark"] .plant-info small,:root[data-theme="dark"] .record-row small,:root[data-theme="dark"] .task-copy span,:root[data-theme="dark"] .task-copy small{color:#b1c2b4}
+:root[data-theme="dark"] .stat-card,:root[data-theme="dark"] .plant-card,:root[data-theme="dark"] .task-row,:root[data-theme="dark"] .record-row,:root[data-theme="dark"] .diary-card,:root[data-theme="dark"] .detail-grid div,:root[data-theme="dark"] .library-summary div,:root[data-theme="dark"] .library-card,:root[data-theme="dark"] .premium-list div,:root[data-theme="dark"] .search,:root[data-theme="dark"] .empty,:root[data-theme="dark"] .coming{background:#223329;border-color:#354b3b;color:#e5eee6}
+:root[data-theme="dark"] .detail-note,:root[data-theme="dark"] .tip,:root[data-theme="dark"] .filter-row button,:root[data-theme="dark"] .library-filter select{background:#263a2c;border-color:#3b5542;color:#e5eee6}
+:root[data-theme="dark"] .modal{background:#1e2d23;color:#e5eee6}
+:root[data-theme="dark"] .modal input,:root[data-theme="dark"] .modal select,:root[data-theme="dark"] .modal textarea,:root[data-theme="dark"] .settings-label input,:root[data-theme="dark"] .settings-label select{background:#142019;border-color:#405746;color:#e5eee6}
+:root[data-theme="dark"] .filter-row button.selected{background:#31563b;color:#e5eee6}
+:root[data-theme="dark"] .detail-grid small,:root[data-theme="dark"] .detail-grid b,:root[data-theme="dark"] .detail-note b,:root[data-theme="dark"] .subheading,:root[data-theme="dark"] .section-heading h2,:root[data-theme="dark"] .plant-info b,:root[data-theme="dark"] .record-row b,:root[data-theme="dark"] .task-copy b{color:#e5eee6}
+:root[data-theme="dark"] .library-card-content p,:root[data-theme="dark"] .library-card-content small{color:#c4d1c6}
+:root[data-theme="dark"] .top-menu button:hover{background:#2b4031}
+.settings-label{display:grid;gap:8px;margin-top:14px;font-size:14px;font-weight:700;color:inherit}
+.settings-label input,.settings-label select{width:100%;min-height:44px;border:1px solid #dce6d8;border-radius:12px;background:#fff;color:#203329;padding:10px 12px;font:inherit}
+.settings-check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
+.settings-check input{width:20px;height:20px;accent-color:#39764c}
+.secondary-button{min-height:44px;border:1px solid #cfe0cd;border-radius:13px;background:#edf4eb;color:#28583a;padding:10px 16px;font-weight:700}
+:root[data-theme="dark"] .secondary-button{background:#294532;border-color:#45634b;color:#e5eee6}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible{outline:3px solid #d6a84f;outline-offset:3px}
