@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { cultivos, categoriasCultivo } from './data/cultivos'
 import {
   Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
   X, Check, Flower2, Shovel, Crown, Pencil, Trash2, BookOpen, Clock3,
@@ -40,6 +41,8 @@ export default function App() {
   const [editingId, setEditingId] = useState(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Todas')
+  const [libraryQuery, setLibraryQuery] = useState('')
+  const [libraryCategory, setLibraryCategory] = useState('Todas')
   const [plantForm, setPlantForm] = useState(emptyPlant)
   const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'' })
   const [taskForm, setTaskForm] = useState({ plantId:'', title:'', type:'Rega', date:todayISO(), notes:'' })
@@ -131,10 +134,11 @@ export default function App() {
         <button className="primary-button full-button" onClick={()=>openDiary()}><Plus size={17}/> Nova anotação</button>
         {data.diary.length ? <div className="record-list">{data.diary.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)} · {plants.find(p=>p.id===d.plantId)?.name||'Meu jardim'}</span><b>{d.title||'Anotação do cultivo'}</b><p>{d.notes}</p></article>)}</div> : <div className="empty"><BookOpen size={32}/><b>Seu diário está vazio</b><p>Conte como suas plantas estão crescendo.</p></div>}
       </section>}
+      {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
-    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen],['Biblioteca',Flower2]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
 
     {modal==='plant' && <Modal title={editingId?'Editar plantio':'Adicionar plantio'} eyebrow="SEU JARDIM" onClose={()=>setModal('')}><form onSubmit={savePlant}>
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
@@ -168,6 +172,24 @@ export default function App() {
       <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar anotação</button>
     </form></Modal>}
   </div>
+}
+
+
+function CultivationLibrary({query,setQuery,category,setCategory}) {
+  const filtered = cultivos.filter(item => {
+    const matchesText = item.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
+    const matchesCategory = category === 'Todas' || item.category === category
+    return matchesText && matchesCategory
+  })
+  return <section>
+    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Encontre cultivos e consulte as fichas técnicas conforme forem validadas."/>
+    <div className="library-summary"><div><strong>{cultivos.length}</strong><span>cultivos no catálogo</span></div><div><strong>{cultivos.filter(x=>x.status==='validado').length}</strong><span>fichas validadas</span></div></div>
+    <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo..."/></label>
+    <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option>Todas</option>{categoriasCultivo.map(item=><option key={item}>{item}</option>)}</select></label>
+    <div className="library-results"><b>{filtered.length} resultados</b>{filtered.map(item=><article className="library-card" key={item.id}><div className="library-plant-icon">🌱</div><div><b>{item.name}</b><span>{item.category}</span><small>{item.status==='validado'?'Ficha técnica validada':'Ficha técnica em preparação'}</small></div><span className={item.status==='validado'?'library-status done':'library-status'}>{item.status==='validado'?'Validada':'Em preparação'}</span></article>)}</div>
+    {!filtered.length && <div className="empty"><b>Nenhum cultivo encontrado</b><p>Tente outro nome ou categoria.</p></div>}
+    <p className="muted library-note">As recomendações de plantio e colheita serão exibidas após conferência das fontes técnicas e adaptação regional. O catálogo não apresenta prazos agronômicos não verificados.</p>
+  </section>
 }
 
 function PageTitle({eyebrow,title,subtitle}) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div> }
