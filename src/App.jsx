@@ -14,7 +14,7 @@ import {
   Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
   X, Check, Flower2, Shovel, Crown, Pencil, Trash2, BookOpen, Clock3,
   ClipboardList, CircleCheck, CalendarPlus, ArrowLeft, Camera, Heart,
-  CloudSun, Scissors, Apple, Filter, Info
+  CloudSun, Scissors, Apple, Filter, Info, Settings
 } from 'lucide-react'
 
 const STORAGE_KEY = 'meu-plantio-dados-v2'
@@ -70,6 +70,8 @@ const firstDayValue = value => {
 export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
+  const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') !== 'false')
   const [tab, setTab] = useState('Início')
   const [selectedId, setSelectedId] = useState(null)
   const [modal, setModal] = useState('')
@@ -84,9 +86,13 @@ export default function App() {
   const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
+  useEffect(() => {
+    localStorage.setItem('meu-plantio-notification-time', notificationTime)
+    localStorage.setItem('meu-plantio-notifications-enabled', String(notificationsEnabled))
+  }, [notificationTime, notificationsEnabled])
   useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
+    if (!Capacitor.isNativePlatform() || !notificationsEnabled) return
     let cancelled = false
     const syncNotifications = async () => {
       try {
@@ -98,7 +104,7 @@ export default function App() {
           id: Math.abs(Number(plant.id) % 2000000000) || 1,
           title: 'Hora de cuidar do seu ' + plant.name,
           body: 'Verifique a umidade do solo antes de regar.',
-          schedule: { on: { hour: 8, minute: 0 }, every: 'day', allowWhileIdle: true },
+          schedule: { on: { hour: Number(notificationTime.split(':')[0]), minute: Number(notificationTime.split(':')[1]) }, every: 'day', allowWhileIdle: true },
           extra: { plantId: plant.id, kind: 'daily-watering' }
         }))
         const pending = await LocalNotifications.getPending()
@@ -113,7 +119,7 @@ export default function App() {
     }
     syncNotifications()
     return () => { cancelled = true }
-  }, [data.plants])
+  }, [data.plants, notificationTime, notificationsEnabled])
   useEffect(() => {
     const today = todayISO()
     setData(prev => {
@@ -226,7 +232,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Sprout size={22}/></div><div><strong>Meu Plantio</strong><span>Seu cultivo, bem cuidado.</span></div></div>
-      <button className="icon-button" aria-label="Conhecer o Premium" onClick={()=>setTab('Premium')}><Crown size={19}/></button>
+      <button className="icon-button" aria-label="Configurações" onClick={()=>setTab('Configurações')}><Settings size={19}/></button><button className="icon-button" aria-label="Conhecer o Premium" onClick={()=>setTab('Premium')}><Crown size={19}/></button>
     </header>
     <main>
       {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
@@ -256,6 +262,7 @@ export default function App() {
         {data.diary.length ? <div className="record-list">{data.diary.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)} · {plants.find(p=>p.id===d.plantId)?.name||'Meu jardim'}</span><b>{d.title||'Anotação do cultivo'}</b><p>{d.notes}</p></article>)}</div> : <div className="empty"><BookOpen size={32}/><b>Seu diário está vazio</b><p>Conte como suas plantas estão crescendo.</p></div>}
       </section>}
       {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
+      {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Ajuste os avisos do seu jardim."/><div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label style={{display:'flex',alignItems:'center',gap:10,marginTop:14}}><input type="checkbox" checked={notificationsEnabled} onChange={e=>setNotificationsEnabled(e.target.checked)}/> Ativar notificações diárias</label><label style={{display:'block',marginTop:14}}>Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)} style={{display:'block',marginTop:8}}/></label><p className="muted">O horário escolhido é salvo neste aparelho. O Android precisa permitir as notificações para que os avisos sejam entregues.</p></div><button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
