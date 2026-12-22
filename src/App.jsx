@@ -5,6 +5,8 @@ import { fontesTecnicas } from './data/fontesTecnicas'
 import { loadPlanilhaCultivos } from './data/planilhaCultivos'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Capacitor } from '@capacitor/core'
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 
 const bibliotecaCultivos = cultivos.map(item => {
   const perfil = perfisCultivo[item.id]
@@ -162,18 +164,28 @@ export default function App() {
   const overdueTasks = data.tasks.filter(t => t.date < todayISO() && !t.done)
   const upcomingTasks = data.tasks.filter(t => t.date >= todayISO() && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
-  const exportBackup = () => {
+  const exportBackup = async () => {
     try {
       const backup = { app:'Meu Plantio', formatVersion:1, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
-      const blob = new Blob([JSON.stringify(backup,null,2)], {type:'application/json'})
+      const json = JSON.stringify(backup,null,2)
+      const filename = 'meu-plantio-backup-'+todayISO()+'.json'
+      if (Capacitor.isNativePlatform()) {
+        const file = await Filesystem.writeFile({ path:filename, data:json, directory:Directory.Cache, encoding:Encoding.UTF8 })
+        await Share.share({ title:'Backup do Meu Plantio', text:'Guarde este arquivo em um local seguro.', url:file.uri, dialogTitle:'Salvar backup do Meu Plantio' })
+        return
+      }
+      const blob = new Blob([json], {type:'application/json'})
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = 'meu-plantio-backup-'+todayISO()+'.json'
+      link.download = filename
       document.body.appendChild(link); link.click(); link.remove()
       setTimeout(()=>URL.revokeObjectURL(url),1500)
       window.alert('Backup preparado. Guarde o arquivo JSON em um local seguro. Ele inclui seus plantios, fotos, cuidados, tarefas, diário e financeiro.')
-    } catch(error) { window.alert('Não foi possível criar o backup. Tente novamente.') }
+    } catch(error) {
+      console.warn('Não foi possível exportar o backup:', error)
+      window.alert('Não foi possível exportar o backup. Tente novamente.')
+    }
   }
   const importBackup = event => {
     const file = event.target.files?.[0]
