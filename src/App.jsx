@@ -155,6 +155,42 @@ export default function App() {
   const overdueTasks = data.tasks.filter(t => t.date < todayISO() && !t.done)
   const upcomingTasks = data.tasks.filter(t => t.date >= todayISO() && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
+  const exportBackup = () => {
+    try {
+      const backup = { app:'Meu Plantio', formatVersion:1, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
+      const blob = new Blob([JSON.stringify(backup,null,2)], {type:'application/json'})
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'meu-plantio-backup-'+todayISO()+'.json'
+      document.body.appendChild(link); link.click(); link.remove()
+      setTimeout(()=>URL.revokeObjectURL(url),1500)
+      window.alert('Backup preparado. Guarde o arquivo JSON em um local seguro. Ele inclui seus plantios, fotos, cuidados, tarefas, diário e financeiro.')
+    } catch(error) { window.alert('Não foi possível criar o backup. Tente novamente.') }
+  }
+  const importBackup = event => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const backup = JSON.parse(String(reader.result||''))
+        const restored = backup?.data
+        const keys = ['plants','care','tasks','diary','expenses','revenues']
+        if (backup?.app !== 'Meu Plantio' || !restored || !Array.isArray(restored.plants) || keys.some(key => restored[key] !== undefined && !Array.isArray(restored[key]))) throw new Error('Arquivo inválido')
+        if (!window.confirm('Restaurar este backup? Os dados atuais deste aparelho serão substituídos pelos dados do arquivo.')) return
+        const safeData = Object.fromEntries(keys.map(key => [key,Array.isArray(restored[key])?restored[key]:[]]))
+        localStorage.setItem(STORAGE_KEY,JSON.stringify(safeData))
+        if (backup.preferences?.notificationTime && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(backup.preferences.notificationTime)) setNotificationTime(backup.preferences.notificationTime)
+        if (typeof backup.preferences?.notificationsEnabled === 'boolean') setNotificationsEnabled(backup.preferences.notificationsEnabled)
+        setData(safeData); setSelectedId(null); setModal('')
+        window.alert('Backup restaurado. Confira seus plantios e registros.')
+      } catch(error) { window.alert('Esse arquivo não parece ser um backup válido do Meu Plantio. Seus dados atuais foram mantidos.') }
+      finally { event.target.value = '' }
+    }
+    reader.onerror = () => { window.alert('Não foi possível ler o arquivo selecionado.'); event.target.value = '' }
+    reader.readAsText(file)
+  }
 
   const openNewPlant = () => { setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
   const openEditPlant = (plant) => { setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant }); setModal('plant') }
@@ -277,7 +313,7 @@ export default function App() {
       {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Veja quanto cada cultivo custou, quanto rendeu e o resultado."/>
       {(() => { const expenses=data.expenses||[], revenues=data.revenues||[]; const totalCost=expenses.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalRevenue=revenues.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalResult=totalRevenue-totalCost; const byPlant=plants.map(plant=>{const cost=expenses.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);const revenue=revenues.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);return {plant,cost,revenue,result:revenue-cost}}).filter(x=>x.cost||x.revenue);const generalCost=expenses.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);const generalRevenue=revenues.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);return <><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney(totalCost)}</b></div><div><small>Receitas</small><b>{formatMoney(totalRevenue)}</b></div><div><small>Resultado geral</small><b>{formatMoney(totalResult)}</b></div></div><p className="muted">Resultado = receitas menos gastos registrados. Lançamentos gerais também entram no resultado geral.</p><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Resultado por cultivo</h2>{byPlant.length?byPlant.map(item=><article className="record-row" key={item.plant.id}><span className="record-icon"><Sprout size={17}/></span><div><b>{item.plant.name}</b><small>Gastos: {formatMoney(item.cost)} · Receitas: {formatMoney(item.revenue)}</small><p><strong>Resultado: {formatMoney(item.result)}</strong>{item.revenue>0?' · Margem: '+(item.result/item.revenue*100).toFixed(1).replace('.',',')+'%':''}</p></div></article>):<p className="muted">Associe gastos e receitas a um plantio para acompanhar o resultado de cada cultivo.</p>}{(generalCost||generalRevenue)>0&&<p className="muted">Lançamentos gerais (sem plantio): gastos {formatMoney(generalCost)} · receitas {formatMoney(generalRevenue)} · resultado {formatMoney(generalRevenue-generalCost)}.</p>}<h2 className="subheading">Gastos registrados</h2>{expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)} onEdit={()=>editExpense(item)} onDelete={()=>deleteExpense(item.id)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{revenues.length?revenues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')} onEdit={()=>editRevenue(item)} onDelete={()=>deleteRevenue(item.id)}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</>})()}</section>}
       {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
-      {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Ajuste os avisos do seu jardim."/><div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label style={{display:'flex',alignItems:'center',gap:10,marginTop:14}}><input type="checkbox" checked={notificationsEnabled} onChange={e=>setNotificationsEnabled(e.target.checked)}/> Ativar notificações diárias</label><label style={{display:'block',marginTop:14}}>Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)} style={{display:'block',marginTop:8}}/></label><p className="muted">O horário escolhido é salvo neste aparelho. O Android precisa permitir as notificações para que os avisos sejam entregues.</p></div><button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
+      {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Ajuste os avisos e proteja seus dados."/><div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label style={{display:'flex',alignItems:'center',gap:10,marginTop:14}}><input type="checkbox" checked={notificationsEnabled} onChange={e=>setNotificationsEnabled(e.target.checked)}/> Ativar notificações diárias</label><label style={{display:'block',marginTop:14}}>Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)} style={{display:'block',marginTop:8}}/></label><p className="muted">O horário escolhido é salvo neste aparelho. O Android precisa permitir as notificações para que os avisos sejam entregues.</p></div><div className="detail-note"><b>Backup dos seus dados</b><p>Salve uma cópia dos seus plantios, fotos, cuidados, tarefas, diário, gastos e receitas em um arquivo no formato JSON.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label style={{display:'block',marginTop:16}}>Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup} style={{display:'block',width:'100%',marginTop:8}}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar. Guarde o arquivo em outro local, como Google Drive ou computador.</p></div><button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():tab==='Financeiro'?openExpense():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
