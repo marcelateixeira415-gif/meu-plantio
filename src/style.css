@@ -260,3 +260,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 :root[data-theme="dark"] .diary-card time,
 :root[data-theme="dark"] .diary-card .muted { color: #c0d2c3; }
+
+
+/* Biblioteca: nomes dos cultivos claros e legíveis no modo escuro */
+:root[data-theme="dark"] .library-card b { color: #f4fff5; }
+:root[data-theme="dark"] .library-card span,
+:root[data-theme="dark"] .library-card small { color: #c4d8c8; }
