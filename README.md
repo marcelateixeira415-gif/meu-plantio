@@ -11,6 +11,7 @@ Aplicativo Android em português brasileiro, desenvolvido com React, Vite e Capa
 - Agenda de tarefas com datas, atrasos e conclusão.
 - Diário de cultivo com anotações vinculadas a plantas ou ao jardim.
 - Histórico de cuidados.
+- Biblioteca local inicial com 150 cultivos, busca e filtro por categoria; fichas técnicas e calendários serão liberados após validação das fontes.
 - Tela de apresentação dos recursos Premium.
 - Ajustes responsivos para celulares e configuração nativa da barra de status Android.
 
@@ -20,6 +21,7 @@ Aplicativo Android em português brasileiro, desenvolvido com React, Vite e Capa
 - Limpar os dados do aplicativo ou desinstalá-lo pode apagar os registros locais. Recomenda-se implementar exportação/backup antes da publicação final.
 
 ## Recursos ainda pendentes antes da publicação
+- Validação dos nomes científicos e fichas técnicas dos 150 cultivos, com adaptação regional e fontes registradas.
 - Fotos no diário/plantios e armazenamento local adequado para imagens.
 - Notificações locais programadas para tarefas.
 - Exportação de histórico e relatórios em PDF.
