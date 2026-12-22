@@ -1,0 +1,69 @@
+// Perfis iniciais documentados. "parcial" significa que ainda faltam dados
+// para gerar um calendário agronômico completo e confiável.
+export const perfisCultivo = {
+  tomate: {
+    status: 'parcial',
+    scientificName: 'Solanum lycopersicum L.',
+    profile: {
+      plantingMethod: 'Produção de mudas em bandejas e posterior transplantio; a semeadura direta também é possível.',
+      plantingWindow: null,
+      cycleDays: null,
+      wateringGuidance: 'Verificar a umidade do solo e as condições do cultivo. Não usar intervalo fixo sem considerar clima, solo e fase da planta.',
+      regionalGuidance: 'A época de plantio precisa considerar localização, topografia, altitude, temperatura e distribuição das chuvas. A ficha ainda não contém janelas regionais validadas.',
+      careNotes: ['Evitar áreas sujeitas a encharcamento.', 'Considerar o histórico da área e problemas fitossanitários anteriores.', 'Plantios muito adensados podem elevar a umidade junto à superfície e favorecer doenças.']
+    },
+    sourceIds: ['embrapaTomate']
+  },
+  alface: {
+    status: 'parcial',
+    scientificName: 'Lactuca sativa L.',
+    profile: {
+      plantingMethod: 'Produção de mudas e transplantio; o método deve ser ajustado ao tipo de alface e sistema de cultivo.',
+      plantingWindow: null,
+      cycleDays: null,
+      wateringGuidance: 'Manter acompanhamento da umidade do solo, evitando tanto a falta quanto o excesso de água.',
+      regionalGuidance: 'No Submédio do Vale do São Francisco, a Embrapa indica semeaduras de abril a agosto como mais adequadas. De outubro a março o cultivo também é possível, mas com menor produtividade e qualidade; telas de sombreamento podem auxiliar. Essa indicação não deve ser aplicada automaticamente a outras regiões.',
+      careNotes: ['Escolher cultivar adequada à temperatura local.', 'Em condições mais quentes, avaliar sombreamento conforme a orientação técnica regional.']
+    },
+    sourceIds: ['embrapaAlface', 'abcsem2025']
+  },
+  milho: {
+    status: 'parcial',
+    scientificName: 'Zea mays L.',
+    profile: {
+      plantingMethod: 'Semeadura; densidade e espaçamento dependem do sistema de produção, cultivar e ambiente.',
+      plantingWindow: null,
+      cycleDays: null,
+      wateringGuidance: 'Acompanhar a disponibilidade de água no solo, especialmente nos estádios de desenvolvimento e floração.',
+      regionalGuidance: 'A época de semeadura varia conforme a região agroclimática. Em condições tropicais, a distribuição das chuvas geralmente determina a melhor época. A Embrapa cita agosto a setembro para o Sul e outubro a novembro para Centro-Oeste e Sudeste como referências gerais, não como calendário universal.',
+      careNotes: ['Considerar umidade do solo, temperatura, radiação solar e fotoperíodo.', 'Ajustar a época à disponibilidade hídrica durante o ciclo.']
+    },
+    sourceIds: ['embrapaMilho']
+  },
+  mandioca: {
+    status: 'parcial',
+    scientificName: 'Manihot esculenta Crantz',
+    profile: {
+      plantingMethod: 'Plantio de manivas; o preparo e o sistema de plantio devem seguir a recomendação local.',
+      plantingWindow: null,
+      cycleDays: null,
+      wateringGuidance: 'Acompanhar a umidade do solo no estabelecimento. O excesso de água também deve ser evitado.',
+      regionalGuidance: 'O plantio normalmente ocorre no início da estação chuvosa, quando há umidade adequada para brotação e enraizamento. A época deve ser ajustada às características locais, textura do solo e cultivar.',
+      careNotes: ['Evitar plantio em solo encharcado.', 'Não usar uma data fixa nacional; consultar a recomendação local e o Zarc quando aplicável.']
+    },
+    sourceIds: ['embrapaMandioca']
+  },
+  maracuja: {
+    status: 'parcial',
+    scientificName: 'Passiflora edulis Sims',
+    profile: {
+      plantingMethod: null,
+      plantingWindow: null,
+      cycleDays: null,
+      wateringGuidance: 'Ajustar a irrigação à umidade do solo, clima e fase de desenvolvimento; não há intervalo fixo nesta ficha.',
+      regionalGuidance: 'Cultura de clima tropical. A recomendação consultada indica solos profundos, férteis e bem drenados; ainda faltam dados para janelas específicas por região.',
+      careNotes: ['Priorizar solo profundo e bem drenado.', 'O manejo inclui propagação, poda, polinização e adubação, conforme sistema e orientação técnica.']
+    },
+    sourceIds: ['embrapaMaracuja']
+  }
+}
