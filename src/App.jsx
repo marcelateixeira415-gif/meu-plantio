@@ -428,11 +428,9 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
       <p><strong>Contagem da colheita:</strong> {item.harvestAnchor || 'Marco não informado'}</p>
       <p><strong>Referência de rega:</strong> {item.watering || 'Observar a umidade do solo'}</p>
       {item.wateringGuidance && <p><strong>Como verificar a rega:</strong> {item.wateringGuidance}</p>}
-      {item.confidence && <p><strong>Confiabilidade da pesquisa:</strong> {item.confidence}</p>}
-      {item.searchResult && <p><strong>Resultado da pesquisa:</strong> {item.searchResult}</p>}
-      {item.technicalNote && <p><strong>Nota técnica:</strong> {item.technicalNote}</p>}
       {item.notes && <p><strong>Observações:</strong> {item.notes}</p>}
-      {item.sources && <p><strong>Fontes consultadas:</strong> {item.sources.split(/\r?\n|;\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\/\/[^\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">{url[0]}</a> : <span key={index}>{source}</span> })}</p>}
+      {item.sources && <p><strong>Para saber mais:</strong> {item.sources.split(/\r?\n|;\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\/\/[^\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">Consultar referência {index+1}</a> : <span key={index}>{source}</span> })}</p>}
+      {!item.sources && <p><strong>Referência:</strong> Ainda não temos uma orientação específica confirmada para este cultivo.</p>}
     </div></article>)}</div>
     {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
     <p className="muted library-note">Os dados e a grafia foram preservados da planilha. A frequência indicada serve para verificar a umidade do solo; regue somente quando necessário. Os prazos são referências e podem variar conforme as condições do cultivo.</p>
