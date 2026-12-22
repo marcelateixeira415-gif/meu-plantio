@@ -193,3 +193,6 @@ main { padding-bottom: 30px; }
 
 /* Navegação com rolagem horizontal para acomodar Financeiro */
 .bottom-nav{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.bottom-nav::-webkit-scrollbar{display:none}.bottom-nav button{flex:0 0 65px;min-width:65px}
+
+
+.top-menu-wrap{position:relative;z-index:30}.menu-trigger{width:42px;height:42px;border-radius:14px}.top-menu{position:absolute;top:52px;right:0;width:220px;padding:7px;background:#fff;border:1px solid #e8eee5;border-radius:17px;box-shadow:0 12px 35px #1d3d1725;z-index:32;display:grid;gap:3px}.top-menu button{width:100%;height:46px;border:0;border-radius:11px;background:#fff;color:#314638;display:flex;align-items:center;gap:11px;padding:0 12px;text-align:left;font-size:13px;font-weight:600}.top-menu button:active,.top-menu button:hover{background:#f1f5ef}.top-menu button svg:first-child{color:#39764c}.top-menu button span{flex:1}.top-menu button svg:last-child{color:#9aa69a}.menu-dismiss{position:fixed;inset:0;border:0;background:transparent;z-index:31}
