@@ -1,4 +1,4 @@
-name: Gerar chave de assinatura Android
+name: Gerar chave de assinatura Android # nova tentativa após configurar segredo
 
 on:
   workflow_dispatch:
