@@ -48,10 +48,10 @@ export const perfisCultivo = {
       plantingWindow: null,
       cycleDays: null,
       wateringGuidance: 'Acompanhar a umidade do solo no estabelecimento. O excesso de água também deve ser evitado.',
-      regionalGuidance: 'O plantio normalmente ocorre no início da estação chuvosa, quando há umidade adequada para brotação e enraizamento. A época deve ser ajustada às características locais, textura do solo e cultivar.',
+      regionalGuidance: 'O plantio normalmente ocorre no início da estação chuvosa, quando há umidade adequada para brotação e enraizamento. Para o Maranhão, a Circular Técnica 41 da Embrapa Meio-Norte indica plantio a partir de dezembro até fevereiro; essa referência estadual não substitui o ajuste ao município, solo e cultivar. Consultar o ZARC quando houver enquadramento para a cultura.',
       careNotes: ['Evitar plantio em solo encharcado.', 'Não usar uma data fixa nacional; consultar a recomendação local e o Zarc quando aplicável.']
     },
-    sourceIds: ['embrapaMandioca']
+    sourceIds: ['embrapaMandioca', 'embrapaMandiocaMA', 'zarcMapa']
   },
   maracuja: {
     status: 'parcial',
