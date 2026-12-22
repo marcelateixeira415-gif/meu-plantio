@@ -190,3 +190,6 @@ main { padding-bottom: 30px; }
 .library-card-content small{color:#718071;line-height:1.45}
 .library-sources{font-size:9px;color:#829183;line-height:1.5}
 .library-sources a{color:#39764c;text-decoration:underline}
+
+/* Navegação com rolagem horizontal para acomodar Financeiro */
+.bottom-nav{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.bottom-nav::-webkit-scrollbar{display:none}.bottom-nav button{flex:0 0 65px;min-width:65px}
