@@ -2,5 +2,12 @@
   "appId": "br.com.meuplantio.app",
   "appName": "Meu Plantio",
   "webDir": "dist",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#fbfcf9"
+    }
+  }
 }
