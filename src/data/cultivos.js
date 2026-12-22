@@ -1500,6 +1500,166 @@ export const cultivos = [
     "regionalNotes": null,
     "technicalProfile": null,
     "sources": []
+  },
+  {
+    "id": "abobora-moranga",
+    "name": "Abóbora-moranga",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "abobora-japonesa",
+    "name": "Abóbora-japonesa",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "milho-verde",
+    "name": "Milho-verde",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "feijao-vagem",
+    "name": "Feijão-vagem",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "ervilha-de-vagem",
+    "name": "Ervilha-de-vagem",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "ervilha-de-grao",
+    "name": "Ervilha-de-grão",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "feijao-de-corda",
+    "name": "Feijão-de-corda",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "feijao-mungo",
+    "name": "Feijão-mungo",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "feijao-azuki",
+    "name": "Feijão-azuki",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "ervilha-seca",
+    "name": "Ervilha-seca",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "pitaya",
+    "name": "Pitaya",
+    "category": "Frutíferas",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "figo",
+    "name": "Figo",
+    "category": "Frutíferas",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "mandioca-brava",
+    "name": "Mandioca-brava",
+    "category": "Culturas agrícolas e forrageiras",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "gergelim-preto",
+    "name": "Gergelim-preto",
+    "category": "Grãos e culturas de sementes",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "capim-braquiaria",
+    "name": "Capim-braquiária",
+    "category": "Culturas agrícolas e forrageiras",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
+  },
+  {
+    "id": "pimenta-de-cheiro",
+    "name": "Pimenta-de-cheiro",
+    "category": "Hortaliças de frutos",
+    "status": "catalogo",
+    "scientificName": null,
+    "regionalNotes": null,
+    "technicalProfile": null,
+    "sources": []
   }
 ]
 
