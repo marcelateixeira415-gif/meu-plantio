@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { cultivos, categoriasCultivo } from './data/cultivos'
 import { perfisCultivo } from './data/perfisCultivo'
 import { fontesTecnicas } from './data/fontesTecnicas'
+import { loadPlanilhaCultivos } from './data/planilhaCultivos'
 
 const bibliotecaCultivos = cultivos.map(item => {
   const perfil = perfisCultivo[item.id]
@@ -183,20 +184,41 @@ export default function App() {
 
 
 function CultivationLibrary({query,setQuery,category,setCategory}) {
-  const filtered = bibliotecaCultivos.filter(item => {
-    const matchesText = (item.name+' '+(item.scientificName||'')).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
-    const matchesCategory = category === 'Todas' || item.category === category
-    return matchesText && matchesCategory
+  const [items, setItems] = useState([])
+  const [loadError, setLoadError] = useState(false)
+  useEffect(() => {
+    let active = true
+    loadPlanilhaCultivos().then(rows => {
+      if (active) setItems(rows.map((row,index) => ({
+        ...row,
+        id: String(index + 1) + '-' + row.name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),
+        category: row.group
+      })))
+    }).catch(() => { if (active) setLoadError(true) })
+    return () => { active = false }
+  }, [])
+  const categories = [...new Set(items.map(item => item.category).filter(Boolean))]
+  const filtered = items.filter(item => {
+    const matchesText = (item.name+' '+item.plantingMethod+' '+item.notes).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
+    return matchesText && (category === 'Todas' || item.category === category)
   })
-  const documented = bibliotecaCultivos.filter(x=>x.status==='parcial'||x.status==='validado').length
   return <section>
-    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Fichas técnicas com orientações e fontes consultáveis."/>
-    <div className="library-summary"><div><strong>{bibliotecaCultivos.length}</strong><span>cultivos no catálogo</span></div><div><strong>{documented}</strong><span>fichas documentadas</span></div></div>
-    <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo ou nome científico..."/></label>
-    <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option>Todas</option>{categoriasCultivo.map(item=><option key={item}>{item}</option>)}</select></label>
-    <div className="library-results"><b>{filtered.length} resultados</b>{filtered.map(item=><article className="library-card" key={item.id}><div className="library-plant-icon">🌱</div><div className="library-card-content"><b>{item.name}</b><span>{item.scientificName||item.category}</span>{item.technicalProfile?.regionalGuidance&&<p>{item.technicalProfile.regionalGuidance}</p>}{item.technicalProfile?.careNotes?.length>0&&<small>{item.technicalProfile.careNotes.join(' ')}</small>}{item.sources?.length>0&&<div className="library-sources">Fontes: {item.sources.map((source,index)=><a key={source.id} href={source.url} target="_blank" rel="noreferrer">{source.instituicao}{index<item.sources.length-1?' · ':''}</a>)}</div>}</div><span className={item.status==='validado'?'library-status done':'library-status'}>{item.status==='validado'?'Validada':item.status==='parcial'?'Parcial':'Em preparação'}</span></article>)}</div>
-    {!filtered.length && <div className="empty"><b>Nenhum cultivo encontrado</b><p>Tente outro nome ou categoria.</p></div>}
-    <p className="muted library-note">Fichas parciais ainda não geram cronogramas automáticos. Datas e ciclos só serão ativados após validação técnica específica para a cultura e o contexto regional. A rega deve ser orientada pela observação da umidade do solo.</p>
+    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Consulte os dados de plantio da sua planilha."/>
+    <div className="library-summary"><div><strong>{items.length || '—'}</strong><span>cultivos cadastrados</span></div><div><strong>{categories.length || '—'}</strong><span>grupos de cultivo</span></div></div>
+    <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo ou observação..."/></label>
+    <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas</option>{categories.map(item=><option key={item}>{item}</option>)}</select></label>
+    {loadError && <p className="muted">Não foi possível carregar a biblioteca neste aparelho. Atualize o aplicativo e tente novamente.</p>}
+    <div className="library-results"><b>{filtered.length} resultados</b>{filtered.map(item=><article className="library-card" key={item.id}><div className="library-plant-icon">🌱</div><div className="library-card-content"><b>{item.name}</b><span>{item.category}</span>
+      <p><strong>Como plantar:</strong> {item.plantingMethod || 'Não informado'}</p>
+      <p><strong>Quantidade por cova:</strong> {item.amountPerHole || 'Não informado'}</p>
+      <p><strong>Germinação:</strong> {item.germination || 'Não informado'}</p>
+      <p><strong>Muda vai para o canteiro:</strong> {item.transplant || 'Não informado'}</p>
+      <p><strong>Tempo até colher:</strong> {item.harvest || 'Não informado'}</p>
+      <p><strong>Referência de rega:</strong> {item.watering || 'Observar a umidade do solo'}</p>
+      {item.notes && <p><strong>Observações:</strong> {item.notes}</p>}
+    </div></article>)}</div>
+    {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
+    <p className="muted library-note">Os dados e a grafia foram preservados da planilha. A frequência indicada serve para verificar a umidade do solo; regue somente quando necessário. Os prazos são referências e podem variar conforme as condições do cultivo.</p>
   </section>
 }
 
