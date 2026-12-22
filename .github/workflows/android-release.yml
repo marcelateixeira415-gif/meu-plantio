@@ -1,0 +1,125 @@
+name: Build Android AAB de lançamento
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validar segredos de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Falta o secret KEYSTORE_BASE64."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::Falta o secret KEYSTORE_PASSWORD."; exit 1; }
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Gerar versão web local do app
+        run: npm run build
+
+      - name: Adicionar plataforma Android
+        run: npx cap add android
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Configurar SDK Android e assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/meu-plantio-upload.jks
+          test -s android/app/meu-plantio-upload.jks
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          variables = Path("android/variables.gradle")
+          text = variables.read_text()
+          text, n1 = re.subn(r"(compileSdkVersion\s*=\s*)\d+", r"\g<1>36", text, count=1)
+          text, n2 = re.subn(r"(targetSdkVersion\s*=\s*)\d+", r"\g<1>36", text, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Não foi possível configurar compileSdkVersion e targetSdkVersion para 36.")
+          variables.write_text(text)
+
+          gradle = Path("android/app/build.gradle")
+          text = gradle.read_text()
+          if "signingConfigs {" not in text:
+              marker = "    buildTypes {"
+              signing = """    signingConfigs {
+                  release {
+                      storeFile file("meu-plantio-upload.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias "meu-plantio"
+                      keyPassword System.getenv("KEYSTORE_PASSWORD")
+                  }
+              }
+
+          """
+              if marker not in text:
+                  raise SystemExit("Bloco buildTypes não encontrado em app/build.gradle.")
+              text = text.replace(marker, signing + marker, 1)
+
+          release = re.search(r"release\s*\{", text)
+          if not release:
+              raise SystemExit("Bloco release não encontrado em app/build.gradle.")
+          start = release.end()
+          text = text[:start] + '\n            signingConfig signingConfigs.release' + text[start:]
+          gradle.write_text(text)
+          PY
+
+      - name: Configurar permissão de alarmes Android
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+          if permission not in content:
+              content = content.replace('<application', permission + '\n    <application', 1)
+              manifest.write_text(content)
+          PY
+
+      - name: Compilar AAB assinado
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Disponibilizar AAB para a Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: meu-plantio-aab-release
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
