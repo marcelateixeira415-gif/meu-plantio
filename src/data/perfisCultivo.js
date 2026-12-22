@@ -116,5 +116,23 @@ export const perfisCultivo = {
   inhame: { status:'parcial', scientificName:'Dioscorea spp.', profile:{ germinationDays:null, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:210,max:270}, wateringGuidance:'Plantio por rizomas; mantenha umidade adequada no estabelecimento.' }, sourceIds:['embrapaCircTec11','senarRaizes'] },
   cara: { status:'parcial', scientificName:'Dioscorea spp.', profile:{ germinationDays:null, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:120,max:180}, wateringGuidance:'Plantio por partes vegetativas; acompanhe a umidade do solo.' }, sourceIds:['embrapaCircTec11','senarRaizes'] },
   gengibre: { status:'parcial', scientificName:'Zingiber officinale Roscoe', profile:{ germinationDays:null, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:240,max:270}, wateringGuidance:'Plantio por rizomas; mantenha umidade adequada sem encharcar.' }, sourceIds:['senarRaizes'] },
+,
 
+  // Entradas adicionais importadas da planilha da usuária; aguardam validação técnica.
+  'abobora-moranga': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'abobora-japonesa': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'milho-verde': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'feijao-vagem': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'ervilha-de-vagem': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'ervilha-de-grao': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'feijao-de-corda': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'feijao-mungo': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'feijao-azuki': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'ervilha-seca': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'pitaya': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'figo': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'mandioca-brava': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'gergelim-preto': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'capim-braquiaria': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'pimenta-de-cheiro': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] }
 }
