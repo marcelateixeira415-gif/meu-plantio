@@ -1,25 +1,34 @@
-# Meu Plantio — Etapa 2
+# Meu Plantio
 
-Aplicativo Android-first, com interface React/Vite, Capacitor e armazenamento local no aparelho. Toda a interface do aplicativo é em português brasileiro.
+Aplicativo Android em português brasileiro, desenvolvido com React, Vite e Capacitor. Os dados são armazenados localmente no aparelho, sem banco de dados remoto ou hospedagem obrigatória.
 
-## O que já existe
-- Tela inicial com resumo dos plantios.
-- Cadastro de planta, variedade e data.
-- Lista e busca de plantios.
-- Registro simples de rega.
-- Exclusão de plantio.
-- Persistência local via `localStorage`.
-- Navegação inicial: Início, Plantios, Cuidados e Calendário.
-- Configuração inicial do Capacitor.
-- Fontes do sistema para a interface funcionar sem depender de conexão com a internet.
+## Funcionalidades implementadas
+- Painel inicial com resumo de plantios e tarefas.
+- Cadastro e edição de plantas, variedade, local, data, intervalo de rega e previsão de colheita.
+- Busca e filtro de plantios ativos/finalizados.
+- Tela de detalhes de cada planta.
+- Registro de rega, adubação, poda, colheita e observações.
+- Agenda de tarefas com datas, atrasos e conclusão.
+- Diário de cultivo com anotações vinculadas a plantas ou ao jardim.
+- Histórico de cuidados.
+- Tela de apresentação dos recursos Premium.
+- Ajustes responsivos para celulares e configuração nativa da barra de status Android.
 
-## Compilação Android na nuvem
-O arquivo `.github/workflows/android-debug.yml` prepara uma compilação de teste (APK) usando GitHub Actions. Depois de executar o workflow, o APK ficará disponível na área **Actions > execução concluída > Artifacts** por 7 dias.
+## Armazenamento e privacidade
+- Dados salvos no próprio aparelho por armazenamento local.
+- Não há conta, sincronização entre aparelhos nem servidor remoto.
+- Limpar os dados do aplicativo ou desinstalá-lo pode apagar os registros locais. Recomenda-se implementar exportação/backup antes da publicação final.
 
-Este fluxo gera um APK de teste, não um AAB assinado para publicação na Google Play. A assinatura de produção será configurada em uma etapa posterior, com cuidado para proteger a chave privada.
+## Recursos ainda pendentes antes da publicação
+- Fotos no diário/plantios e armazenamento local adequado para imagens.
+- Notificações locais programadas para tarefas.
+- Exportação de histórico e relatórios em PDF.
+- Controle de gastos do cultivo.
+- Configuração real do Premium com Google Play Billing e validação de compras.
+- Testes em diferentes modelos Android, acessibilidade e revisão final.
+- APK assinado/AAB de produção, política de privacidade e cadastro/publicação na Google Play.
 
-## Observações
-- Não há banco de dados remoto, login ou servidor de aplicação.
-- Os dados ficam no dispositivo e não sincronizam entre aparelhos.
-- A área Premium é apenas um espaço visual nesta etapa; cobrança e validação Google Play serão implementadas depois.
-- O projeto ainda precisa ser compilado e testado em um aparelho Android.
+## Compilação de teste
+O workflow `.github/workflows/android-debug.yml` gera um APK de depuração pelo GitHub Actions. Após uma execução bem-sucedida, baixe o artefato `meu-plantio-apk-debug` na página da execução.
+
+O APK de depuração é apenas para teste. Ele não é o pacote AAB assinado para publicação na Play Store.
