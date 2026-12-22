@@ -86,7 +86,7 @@ export const perfisCultivo = {
   'ora-pro-nobis': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
   bertalha: { status:'parcial', scientificName:null, profile:{ germinationDays:null, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual'] },
   jambu: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] }
-,
+
 
   // Lote 2 — hortaliças de frutos. Campos sem fonte específica permanecem null.
   pimentao: { status:'parcial', scientificName:'Capsicum annuum L.', profile:{ germinationDays:{min:8,max:12}, transplantDays:{min:30,max:40}, directSow:false, wateringCheckDays:null, harvestDays:{min:90,max:110}, wateringGuidance:'Confira a umidade do solo antes de regar; evite encharcar.' }, sourceIds:['embrapaCircTec11'] },
