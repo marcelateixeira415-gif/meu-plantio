@@ -74,7 +74,8 @@ export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
   const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
-  const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') !== 'false')
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') === 'true')
+  const [theme, setTheme] = useState(() => localStorage.getItem('meu-plantio-theme') || 'system')
   const [tab, setTab] = useState('Início')
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -94,6 +95,19 @@ export default function App() {
   const [editingRevenueId, setEditingRevenueId] = useState(null)
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
+  useEffect(() => {
+    localStorage.setItem('meu-plantio-theme', theme)
+    const resolvedTheme = theme === 'system' ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme
+    document.documentElement.dataset.theme = resolvedTheme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolvedTheme === 'dark' ? '#17231b' : '#28583a')
+  }, [theme])
+  useEffect(() => {
+    if (theme !== 'system' || !window.matchMedia) return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const updateTheme = () => { document.documentElement.dataset.theme = media.matches ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', media.matches ? '#17231b' : '#28583a') }
+    media.addEventListener?.('change', updateTheme)
+    return () => media.removeEventListener?.('change', updateTheme)
+  }, [theme])
   useEffect(() => {
     localStorage.setItem('meu-plantio-notification-time', notificationTime)
     localStorage.setItem('meu-plantio-notifications-enabled', String(notificationsEnabled))
@@ -116,8 +130,7 @@ export default function App() {
         const activePlants = data.plants.filter(plant => plant.status !== 'Finalizado')
         if (!activePlants.length) return
 
-        let permission = await LocalNotifications.checkPermissions()
-        if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions()
+        const permission = await LocalNotifications.checkPermissions()
         if (cancelled || permission.display !== 'granted') return
 
         const notifications = activePlants.map(plant => ({
@@ -165,6 +178,43 @@ export default function App() {
   const overdueTasks = data.tasks.filter(t => t.date < todayISO() && !t.done)
   const upcomingTasks = data.tasks.filter(t => t.date >= todayISO() && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
+  const changeNotifications = async enabled => {
+    if (!enabled) { setNotificationsEnabled(false); return }
+    try {
+      if (Capacitor.isNativePlatform()) {
+        let permission = await LocalNotifications.checkPermissions()
+        if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions()
+        if (permission.display !== 'granted') {
+          window.alert('As notificações não foram autorizadas. Você pode permitir nas configurações do Android.')
+          setNotificationsEnabled(false)
+          return
+        }
+      }
+      setNotificationsEnabled(true)
+    } catch (error) {
+      window.alert('Não foi possível ativar as notificações neste aparelho.')
+      setNotificationsEnabled(false)
+    }
+  }
+  const deleteAllLocalData = async () => {
+    if (!window.confirm('Apagar todos os plantios, fotos, cuidados, tarefas, diário e lançamentos financeiros deste aparelho? Essa ação não pode ser desfeita. Faça um backup antes, se quiser guardar seus dados.')) return
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const pending = await LocalNotifications.getPending()
+        const ids = pending.notifications.map(item => ({ id: item.id }))
+        if (ids.length) await LocalNotifications.cancel({ notifications: ids })
+      }
+      ;['meu-plantio-dados-v2','meu-plantio-plants','meu-plantio-notification-time','meu-plantio-notifications-enabled'].forEach(key => localStorage.removeItem(key))
+      setData({ plants:[], care:[], tasks:[], diary:[], expenses:[], revenues:[] })
+      setNotificationTime('08:00')
+      setNotificationsEnabled(false)
+      setSelectedId(null)
+      setTab('Início')
+      window.alert('Os dados locais do Meu Plantio foram apagados deste aparelho.')
+    } catch (error) {
+      window.alert('Não foi possível concluir a exclusão. Tente novamente.')
+    }
+  }
   const exportBackup = async () => {
     try {
       const backup = { app:'Meu Plantio', formatVersion:1, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
@@ -343,7 +393,20 @@ export default function App() {
       {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Veja quanto cada cultivo custou, quanto rendeu e o resultado."/>
       {(() => { const expenses=data.expenses||[], revenues=data.revenues||[]; const totalCost=expenses.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalRevenue=revenues.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalResult=totalRevenue-totalCost; const byPlant=plants.map(plant=>{const cost=expenses.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);const revenue=revenues.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);return {plant,cost,revenue,result:revenue-cost}}).filter(x=>x.cost||x.revenue);const generalCost=expenses.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);const generalRevenue=revenues.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);return <><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney(totalCost)}</b></div><div><small>Receitas</small><b>{formatMoney(totalRevenue)}</b></div><div><small>Resultado geral</small><b>{formatMoney(totalResult)}</b></div></div><p className="muted">Resultado = receitas menos gastos registrados. Lançamentos gerais também entram no resultado geral.</p><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Resultado por cultivo</h2>{byPlant.length?byPlant.map(item=><article className="record-row" key={item.plant.id}><span className="record-icon"><Sprout size={17}/></span><div><b>{item.plant.name}</b><small>Gastos: {formatMoney(item.cost)} · Receitas: {formatMoney(item.revenue)}</small><p><strong>Resultado: {formatMoney(item.result)}</strong>{item.revenue>0?' · Margem: '+(item.result/item.revenue*100).toFixed(1).replace('.',',')+'%':''}</p></div></article>):<p className="muted">Associe gastos e receitas a um plantio para acompanhar o resultado de cada cultivo.</p>}{(generalCost||generalRevenue)>0&&<p className="muted">Lançamentos gerais (sem plantio): gastos {formatMoney(generalCost)} · receitas {formatMoney(generalRevenue)} · resultado {formatMoney(generalRevenue-generalCost)}.</p>}<h2 className="subheading">Gastos registrados</h2>{expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)} onEdit={()=>editExpense(item)} onDelete={()=>deleteExpense(item.id)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{revenues.length?revenues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')} onEdit={()=>editRevenue(item)} onDelete={()=>deleteRevenue(item.id)}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</>})()}</section>}
       {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
-      {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Ajuste os avisos e proteja seus dados."/><div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label style={{display:'flex',alignItems:'center',gap:10,marginTop:14}}><input type="checkbox" checked={notificationsEnabled} onChange={e=>setNotificationsEnabled(e.target.checked)}/> Ativar notificações diárias</label><label style={{display:'block',marginTop:14}}>Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)} style={{display:'block',marginTop:8}}/></label><p className="muted">O horário escolhido é salvo neste aparelho. O Android precisa permitir as notificações para que os avisos sejam entregues.</p></div><div className="detail-note"><b>Backup dos seus dados</b><p>Salve uma cópia dos seus plantios, fotos, cuidados, tarefas, diário, gastos e receitas em um arquivo no formato JSON.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label style={{display:'block',marginTop:16}}>Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup} style={{display:'block',width:'100%',marginTop:8}}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar. Guarde o arquivo em outro local, como Google Drive ou computador.</p></div><button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
+      {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
+        <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
+        <div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações diárias</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)}/></label><p className="muted">O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
+        <div className="detail-note"><b>Backup dos seus dados</b><p>Seus plantios, fotos, cuidados, tarefas, diário, gastos e receitas ficam armazenados neste aparelho. Exporte uma cópia para guardar em outro local.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label className="settings-label">Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar.</p></div>
+        <div className="detail-note"><b>Privacidade e dados</b><p>Consulte como o Meu Plantio utiliza e armazena as informações inseridas no aplicativo.</p><button className="secondary-button full-button" onClick={()=>setTab('Privacidade')}>Ler Política de Privacidade</button><p className="muted">Você também pode apagar todos os dados armazenados localmente neste aparelho.</p><button className="danger-button" onClick={deleteAllLocalData}><Trash2 size={16}/> Apagar todos os meus dados</button></div>
+        <button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
+      {tab === 'Privacidade' && <section><PageTitle eyebrow="SEUS DADOS" title="Política de Privacidade" subtitle="Meu Plantio — informações sobre o uso dos dados."/>
+        <div className="detail-note"><b>1. Dados armazenados</b><p>As informações que você cadastra — como plantios, variedades, datas, locais, observações, fotos, tarefas, diário e lançamentos financeiros — são armazenadas localmente no próprio aparelho, no armazenamento do aplicativo.</p></div>
+        <div className="detail-note"><b>2. Envio e compartilhamento</b><p>O funcionamento atual foi desenvolvido para manter esses registros no aparelho. O Meu Plantio não possui cadastro de conta ou sincronização em nuvem. Quando você escolhe exportar um backup, o Android abre a opção de compartilhamento para que você decida onde salvar ou enviar o arquivo.</p></div>
+        <div className="detail-note"><b>3. Fotos e permissões</b><p>As fotos selecionadas para um plantio são reduzidas e armazenadas junto aos dados locais do aplicativo. O acesso a notificações depende da autorização concedida por você no Android. Os lembretes são notificações locais.</p></div>
+        <div className="detail-note"><b>4. Controle e exclusão</b><p>Você pode exportar ou restaurar seus dados em Configurações. Também pode apagar todos os dados locais pela opção “Apagar todos os meus dados”. Desinstalar o aplicativo também pode remover os dados locais que não tenham sido exportados.</p></div>
+        <div className="detail-note"><b>5. Segurança e responsabilidade</b><p>Como os dados ficam no aparelho, recomendamos manter o sistema atualizado e guardar backups em local seguro. Se você compartilhar um backup, a proteção desse arquivo dependerá do serviço ou pessoa com quem decidir compartilhá-lo.</p></div>
+        <div className="detail-note"><b>6. Alterações e contato</b><p>Esta política poderá ser atualizada quando novas funções forem adicionadas. Antes da publicação na Google Play, será incluído um canal de contato do responsável pelo aplicativo e esta mesma política será disponibilizada em uma página pública na internet.</p><p className="muted">Versão 1.0 · 22 de dezembro de 2026</p></div>
+        <button className="primary-button full-button" onClick={()=>setTab('Configurações')}>Voltar às configurações</button></section>}
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():tab==='Financeiro'?openExpense():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
