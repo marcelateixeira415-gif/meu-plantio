@@ -44,5 +44,26 @@ export const fontesTecnicas = {
     titulo: 'Instruções práticas para o cultivo do maracujazeiro',
     url: 'https://www.embrapa.br/busca-de-publicacoes/-/publicacao/637866/instrucoes-praticas-para-o-cultivo-do-maracujazeiro',
     escopo: 'Descreve o maracujazeiro como cultura tropical e indica solos profundos, férteis e bem drenados.'
+  },
+  embrapaMandiocaMA: {
+    id: 'embrapaMandiocaMA',
+    instituicao: 'Embrapa Meio-Norte',
+    titulo: 'Recomendações Técnicas de Manejo para o Cultivo da Mandioca em Agricultura Familiar, no Meio-Norte do Brasil',
+    url: 'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/68211/1/CircularTec41.pdf',
+    escopo: 'A publicação indica, para o Maranhão, plantio a partir de dezembro até fevereiro; a época deve considerar início das chuvas e evitar excesso de chuva na colheita.'
+  },
+  zarcMapa: {
+    id: 'zarcMapa',
+    instituicao: 'Ministério da Agricultura e Pecuária',
+    titulo: 'Sistema do Zoneamento Agrícola de Risco Climático (SISZARC)',
+    url: 'https://www.gov.br/agricultura/pt-br/assuntos/riscos-seguro/programa-nacional-de-zoneamento-agricola-de-risco-climatico/siszarc',
+    escopo: 'Consulta oficial de janelas de plantio por município, cultura, tipo de solo, nível de risco e ciclo de cultivar.'
+  },
+  zarcPainel: {
+    id: 'zarcPainel',
+    instituicao: 'Ministério da Agricultura e Pecuária',
+    titulo: 'Painel de Indicação de Riscos do ZARC',
+    url: 'https://mapa-indicadores.agricultura.gov.br/publico/extensions/Zarc/Zarc.html',
+    escopo: 'Consulta pública das datas de plantio indicadas no ZARC.'
   }
 }
