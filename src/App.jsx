@@ -167,6 +167,24 @@ export default function App() {
       return dailyTasks.length ? { ...prev, tasks: [...dailyTasks, ...prev.tasks] } : prev
     })
   }, [data.plants])
+  useEffect(() => {
+    setData(prev => {
+      const missingHarvestTasks = prev.plants
+        .filter(plant => plant.status !== 'Finalizado' && plant.plantedAt && Number(plant.harvestDays || 90) > 0)
+        .filter(plant => !prev.tasks.some(task => task.plantId === plant.id && task.generatedHarvest))
+        .map(plant => ({
+          id: Date.now() + Math.abs(Number(plant.id || 0)) % 100000 + 1,
+          plantId: plant.id,
+          title: 'Verificar previsão de colheita de ' + plant.name,
+          type: 'Colheita',
+          date: plusDays(plant.plantedAt, Number(plant.harvestDays || 90)),
+          notes: 'Previsão calculada com o prazo de colheita do cadastro. É uma estimativa; observe o desenvolvimento da planta.',
+          generatedHarvest: true,
+          done: false
+        }))
+      return missingHarvestTasks.length ? { ...prev, tasks: [...missingHarvestTasks, ...prev.tasks] } : prev
+    })
+  }, [data.plants])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
