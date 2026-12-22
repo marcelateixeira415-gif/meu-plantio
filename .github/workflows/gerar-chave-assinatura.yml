@@ -1,0 +1,52 @@
+name: Gerar chave de assinatura Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar senha configurada
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Configure o segredo KEYSTORE_PASSWORD antes de executar."
+            exit 1
+          fi
+          if [ "${#KEYSTORE_PASSWORD}" -lt 12 ]; then
+            echo "::error::Use uma senha com pelo menos 12 caracteres."
+            exit 1
+          fi
+
+      - name: Gerar keystore de lançamento
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          keytool -genkeypair -v \
+            -keystore meu-plantio-upload.jks \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias meu-plantio \
+            -keyalg RSA \
+            -keysize 4096 \
+            -validity 10000 \
+            -dname "CN=Meu Plantio, OU=Aplicativo, O=Meu Plantio, L=Brasil, ST=Maranhao, C=BR"
+
+      - name: Preparar cópia codificada para guardar no GitHub Secrets
+        run: |
+          base64 -w 0 meu-plantio-upload.jks > meu-plantio-upload-base64.txt
+
+      - name: Disponibilizar arquivos de assinatura
+        uses: actions/upload-artifact@v4
+        with:
+          name: chave-assinatura-meu-plantio
+          path: |
+            meu-plantio-upload.jks
+            meu-plantio-upload-base64.txt
+          if-no-files-found: error
+          retention-days: 7
