@@ -65,5 +65,10 @@ export const fontesTecnicas = {
     titulo: 'Painel de Indicação de Riscos do ZARC',
     url: 'https://mapa-indicadores.agricultura.gov.br/publico/extensions/Zarc/Zarc.html',
     escopo: 'Consulta pública das datas de plantio indicadas no ZARC.'
-  }
+  },
+  embrapaProducaoMudas: { id:'embrapaProducaoMudas', instituicao:'Embrapa Hortaliças', titulo:'Produção de mudas de hortaliças', url:'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1050963/1/Producao-de-Mudas-de-Hortalicas.pdf', escopo:'Tabela de momento ideal de transplante em dias após semeio para várias hortaliças.' },
+  embrapaHortasManual: { id:'embrapaHortasManual', instituicao:'Embrapa', titulo:'Hortas Pedagógicas: Manual prático para instalação', url:'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1120149/1/manual-pratico-instalacao.pdf', escopo:'Tabela geral de épocas, tipo de plantio e dias até colheita para hortaliças.' },
+  ematerRondonia: { id:'ematerRondonia', instituicao:'Emater-RO', titulo:'Cartilha Cultive sua Horta Doméstica', url:'https://www.emater.ro.gov.br/ematerro/wp-content/uploads/2021/07/20210716-cartilha-cultive-sua-horta.pdf', escopo:'Dias de germinação e colheita de algumas hortaliças transplantadas.' },
+  hortaNaturalApostila: { id:'hortaNaturalApostila', instituicao:'Material técnico de horticultura', titulo:'Capacitação em Agricultura Natural — tabela de hortaliças', url:'https://pt.scribd.com/document/787580003/Apostila-APAE-MS-Mar-2010-B-1', escopo:'Tabela complementar de germinação, transplantio e colheita; referência secundária.' },
+  catiHortalicas: { id:'catiHortalicas', instituicao:'CATI / Secretaria de Agricultura de SP', titulo:'Boletim Técnico 251 — Hortaliças: recomendações de calagem e adubação', url:'https://www.cati.sp.gov.br/portal/themes/unify/arquivos/produtos-e-servicos/acervo-tecnico/boletim-tecnico-251.pdf', escopo:'Ciclos de colheita após transplantio para algumas hortaliças.' }
 }
