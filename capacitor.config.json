@@ -1,0 +1,6 @@
+{
+  "appId": "br.com.meuplantio.app",
+  "appName": "Meu Plantio",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}
