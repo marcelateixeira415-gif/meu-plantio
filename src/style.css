@@ -162,3 +162,24 @@ main { padding-bottom: 30px; }
 @media (min-width:600px) {
   .app-shell { border-left:1px solid #edf1e9; border-right:1px solid #edf1e9; }
 }
+
+
+/* Biblioteca de cultivos */
+.library-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 15px}
+.library-summary div{background:#fff;border:1px solid #edf1e9;border-radius:15px;padding:13px;display:grid;gap:3px}
+.library-summary strong{font-size:22px;color:#28583a}
+.library-summary span{font-size:10px;color:#829183}
+.library-filter{display:grid;gap:7px;font-size:11px;font-weight:700;color:#526455;margin-bottom:14px}
+.library-filter select{height:44px;border:1px solid #e0e9dc;border-radius:12px;background:#fff;padding:0 12px;color:#35483a}
+.library-results{display:grid;gap:8px}
+.library-results> b{font-size:11px;color:#829183;margin-bottom:2px}
+.library-card{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #edf1e9;border-radius:14px;padding:11px;min-width:0}
+.library-plant-icon{width:39px;height:39px;border-radius:12px;background:#f0f5eb;display:grid;place-items:center;font-size:21px;flex:none}
+.library-card>div:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.library-card b{font-size:12px;color:#2b3d30}
+.library-card span,.library-card small{font-size:10px;color:#829183}
+.library-card small{color:#53866a}
+.library-status{font-size:9px!important;white-space:nowrap;background:#f5f2e8;color:#947b3e!important;padding:5px 7px;border-radius:999px}
+.library-status.done{background:#eaf3e8;color:#39764c!important}
+.library-note{margin-top:16px}
+@media(max-width:360px){.library-card{gap:7px;padding:9px}.library-status{font-size:8px!important;padding:4px 5px}}
