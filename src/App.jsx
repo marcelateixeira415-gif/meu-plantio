@@ -40,9 +40,14 @@ const careTypes = [
   { value:'Observação', icon:BookOpen }
 ]
 const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'' })
+const firstDayValue = value => {
+  const match = String(value || '').match(/\\d+/)
+  return match ? Number(match[0]) : null
+}
 
 export default function App() {
   const [data, setData] = useState(loadData)
+  const [cropGuides, setCropGuides] = useState([])
   const [tab, setTab] = useState('Início')
   const [selectedId, setSelectedId] = useState(null)
   const [modal, setModal] = useState('')
@@ -57,6 +62,7 @@ export default function App() {
   const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
 
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
+  useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
@@ -75,7 +81,22 @@ export default function App() {
     e.preventDefault()
     if (!plantForm.name.trim()) return
     if (editingId) update('plants', plants.map(p => p.id === editingId ? { ...p, ...plantForm, name:plantForm.name.trim() } : p))
-    else update('plants', [{ ...plantForm, id:Date.now(), status:'Ativo', createdAt:todayISO() }, ...plants])
+    else {
+      const id = Date.now()
+      const newPlant = { ...plantForm, id, status:'Ativo', createdAt:todayISO() }
+      update('plants', [newPlant, ...plants])
+      const guide = cropGuides.find(item => item.name.toLocaleLowerCase('pt-BR') === plantForm.name.trim().toLocaleLowerCase('pt-BR'))
+      if (guide) {
+        const generated = []
+        const germination = firstDayValue(guide.germination)
+        const transplant = firstDayValue(guide.transplant)
+        const harvest = firstDayValue(guide.harvest)
+        if (germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(plantForm.plantedAt,germination), notes:'Prazo de referência da biblioteca: '+guide.germination, done:false })
+        if (transplant && !/não transplanta/i.test(guide.transplant)) generated.push({ id:id+2, plantId:id, title:'Verificar se '+guide.name+' está pronta para o canteiro', type:'Observação', date:plusDays(plantForm.plantedAt,transplant), notes:'Referência da biblioteca: '+guide.transplant, done:false })
+        if (harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,harvest), notes:'Prazo de referência da biblioteca: '+guide.harvest, done:false })
+        if (generated.length) update('tasks', [...generated, ...data.tasks])
+      }
+    }
     setModal(''); setTab('Plantios')
   }
   const deletePlant = (id) => {
