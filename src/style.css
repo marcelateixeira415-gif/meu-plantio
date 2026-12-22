@@ -245,3 +245,18 @@ body{font-size:16px}.brand strong{font-size:19px}.brand span{font-size:13px}.eye
 .secondary-button{min-height:44px;border:1px solid #cfe0cd;border-radius:13px;background:#edf4eb;color:#28583a;padding:10px 16px;font-weight:700}
 :root[data-theme="dark"] .secondary-button{background:#294532;border-color:#45634b;color:#e5eee6}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible{outline:3px solid #d6a84f;outline-offset:3px}
+
+/* Contraste reforçado no modo escuro, especialmente no Diário */
+:root[data-theme="dark"] .diary-card b,
+:root[data-theme="dark"] .diary-card strong,
+:root[data-theme="dark"] .diary-card h2,
+:root[data-theme="dark"] .diary-card h3 { color: #f4fff5; }
+:root[data-theme="dark"] .diary-card p,
+:root[data-theme="dark"] .diary-card span,
+:root[data-theme="dark"] .diary-card small { color: #d2e2d5; }
+:root[data-theme="dark"] .diary-card {
+  background: #24382a;
+  border-color: #49624e;
+}
+:root[data-theme="dark"] .diary-card time,
+:root[data-theme="dark"] .diary-card .muted { color: #c0d2c3; }
