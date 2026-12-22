@@ -101,7 +101,6 @@ export const perfisCultivo = {
   chuchu: { status:'parcial', scientificName:'Sechium edule (Jacq.) Sw.', profile:{ germinationDays:null, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:85,max:100}, wateringGuidance:'Confira a umidade do solo antes de regar; evite encharcar.' }, sourceIds:['embrapaCircTec11'] },
   melancia: { status:'parcial', scientificName:'Citrullus lanatus (Thunb.) Matsum. & Nakai', profile:{ germinationDays:{min:4,max:12}, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:85,max:105}, wateringGuidance:'Confira a umidade do solo antes de regar; evite encharcar.' }, sourceIds:['embrapaCircTec11'] },
   melao: { status:'parcial', scientificName:'Cucumis melo L.', profile:{ germinationDays:{min:3,max:8}, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:75,max:90}, wateringGuidance:'Confira a umidade do solo antes de regar; evite encharcar.' }, sourceIds:['embrapaCircTec11'] },
-,
 
   // Lote 3 — raízes, bulbos e tubérculos. Dias conforme a publicação citada.
   cenoura: { status:'parcial', scientificName:'Daucus carota L.', profile:{ germinationDays:{min:6,max:7}, transplantDays:null, directSow:true, wateringCheckDays:null, harvestDays:{min:80,max:110}, wateringGuidance:'Mantenha acompanhamento da umidade do solo, especialmente no estabelecimento.' }, sourceIds:['embrapaCircTec11'] },
