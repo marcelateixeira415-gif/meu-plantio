@@ -1,63 +1,211 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight, X, Check, Flower2, Shovel, Crown } from 'lucide-react'
+import {
+  Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
+  X, Check, Flower2, Shovel, Crown, Pencil, Trash2, BookOpen, Clock3,
+  ClipboardList, CircleCheck, CalendarPlus, ArrowLeft, Camera, Heart,
+  CloudSun, Scissors, Apple, Filter, Info
+} from 'lucide-react'
 
-const starter = [
-  { id: 1, name: 'Tomate', variety: 'Cereja', plantedAt: '2026-12-10', stage: 'Crescimento', water: 'Hoje', emoji: '🍅' },
-  { id: 2, name: 'Manjericão', variety: 'Verde', plantedAt: '2026-12-14', stage: 'Muda', water: 'Amanhã', emoji: '🌿' },
-]
-const readPlants = () => {
-  try { return JSON.parse(localStorage.getItem('meu-plantio-plants')) ?? starter }
-  catch { return starter }
+const STORAGE_KEY = 'meu-plantio-dados-v2'
+const todayISO = () => {
+  const d = new Date()
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
-const today = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(new Date())
+const plusDays = (date, days) => {
+  const d = new Date(date + 'T12:00:00')
+  d.setDate(d.getDate() + Number(days || 0))
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
+}
+const formatDate = (value) => value ? new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'short',year:'numeric'}).format(new Date(value+'T12:00:00')) : 'Não informada'
+const loadData = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (saved) return { plants: saved.plants || [], care: saved.care || [], tasks: saved.tasks || [], diary: saved.diary || [] }
+    const oldPlants = JSON.parse(localStorage.getItem('meu-plantio-plants') || '[]')
+    return { plants: oldPlants, care: [], tasks: [], diary: [] }
+  } catch { return { plants: [], care: [], tasks: [], diary: [] } }
+}
+const careTypes = [
+  { value:'Rega', icon:Droplets }, { value:'Adubação', icon:Shovel },
+  { value:'Poda', icon:Scissors }, { value:'Colheita', icon:Apple },
+  { value:'Observação', icon:BookOpen }
+]
+const emptyPlant = () => ({ name:'', variety:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'' })
 
 export default function App() {
-  const [plants, setPlants] = useState(readPlants)
+  const [data, setData] = useState(loadData)
   const [tab, setTab] = useState('Início')
-  const [showForm, setShowForm] = useState(false)
-  const [search, setSearch] = useState('')
-  const [form, setForm] = useState({ name: '', variety: '', plantedAt: new Date().toISOString().slice(0,10) })
-  useEffect(() => localStorage.setItem('meu-plantio-plants', JSON.stringify(plants)), [plants])
-  const filtered = useMemo(() => plants.filter(p => (p.name + ' ' + p.variety).toLowerCase().includes(search.toLowerCase())), [plants, search])
-  const addPlant = (e) => {
+  const [selectedId, setSelectedId] = useState(null)
+  const [modal, setModal] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('Todas')
+  const [plantForm, setPlantForm] = useState(emptyPlant)
+  const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'' })
+  const [taskForm, setTaskForm] = useState({ plantId:'', title:'', type:'Rega', date:todayISO(), notes:'' })
+  const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
+
+  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(data)), [data])
+  const plants = data.plants
+  const selectedPlant = plants.find(p => p.id === selectedId)
+  const visiblePlants = useMemo(() => plants.filter(p => {
+    const match = (p.name+' '+(p.variety||'')+' '+(p.location||'')).toLowerCase().includes(query.toLowerCase())
+    const status = filter === 'Todas' || (filter === 'Ativos' ? p.status !== 'Finalizado' : p.status === 'Finalizado')
+    return match && status
+  }), [plants, query, filter])
+  const todayTasks = data.tasks.filter(t => t.date === todayISO() && !t.done)
+  const overdueTasks = data.tasks.filter(t => t.date < todayISO() && !t.done)
+  const upcomingTasks = data.tasks.filter(t => t.date >= todayISO() && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
+  const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
+
+  const openNewPlant = () => { setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
+  const openEditPlant = (plant) => { setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant }); setModal('plant') }
+  const savePlant = (e) => {
     e.preventDefault()
-    if (!form.name.trim()) return
-    setPlants(prev => [{ id: Date.now(), ...form, stage: 'Recém-plantado', water: 'Definir', emoji: '🌱' }, ...prev])
-    setForm({ name: '', variety: '', plantedAt: new Date().toISOString().slice(0,10) })
-    setShowForm(false); setTab('Plantios')
+    if (!plantForm.name.trim()) return
+    if (editingId) update('plants', plants.map(p => p.id === editingId ? { ...p, ...plantForm, name:plantForm.name.trim() } : p))
+    else update('plants', [{ ...plantForm, id:Date.now(), status:'Ativo', createdAt:todayISO() }, ...plants])
+    setModal(''); setTab('Plantios')
   }
-  const removePlant = (id) => setPlants(prev => prev.filter(p => p.id !== id))
-  const markWatered = (id) => setPlants(prev => prev.map(p => p.id === id ? { ...p, water: 'Regada hoje' } : p))
+  const deletePlant = (id) => {
+    if (!window.confirm('Excluir este plantio e os registros relacionados?')) return
+    setData(prev => ({ ...prev, plants:prev.plants.filter(p=>p.id!==id), care:prev.care.filter(c=>c.plantId!==id), tasks:prev.tasks.filter(t=>t.plantId!==id), diary:prev.diary.filter(d=>d.plantId!==id) }))
+    setSelectedId(null); setTab('Plantios')
+  }
+  const openCare = (plantId='') => { setCareForm({ plantId:String(plantId||''), type:'Rega', date:todayISO(), notes:'' }); setModal('care') }
+  const saveCare = (e) => {
+    e.preventDefault()
+    const record = { ...careForm, id:Date.now(), plantId:Number(careForm.plantId), createdAt:Date.now() }
+    update('care', [record, ...data.care])
+    if (record.type === 'Rega') update('plants', plants.map(p => p.id === record.plantId ? { ...p, lastWatered:record.date } : p))
+    if (record.type === 'Colheita') update('plants', plants.map(p => p.id === record.plantId ? { ...p, lastHarvest:record.date } : p))
+    setModal('')
+  }
+  const openTask = (plantId='') => { setTaskForm({ plantId:String(plantId||''), title:'', type:'Rega', date:todayISO(), notes:'' }); setModal('task') }
+  const saveTask = (e) => {
+    e.preventDefault()
+    if (!taskForm.title.trim()) return
+    update('tasks', [{ ...taskForm, id:Date.now(), plantId:Number(taskForm.plantId)||null, done:false }, ...data.tasks])
+    setModal('')
+  }
+  const toggleTask = (id) => update('tasks', data.tasks.map(t=>t.id===id?{...t,done:!t.done}:t))
+  const removeTask = (id) => update('tasks', data.tasks.filter(t=>t.id!==id))
+  const openDiary = (plantId='') => { setDiaryForm({ plantId:String(plantId||''), date:todayISO(), title:'', notes:'' }); setModal('diary') }
+  const saveDiary = (e) => {
+    e.preventDefault()
+    if (!diaryForm.notes.trim() && !diaryForm.title.trim()) return
+    update('diary', [{...diaryForm,id:Date.now(),plantId:Number(diaryForm.plantId)}, ...data.diary])
+    setModal('')
+  }
+  const openPlant = (id) => { setSelectedId(id); setTab('Detalhes') }
+
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Sprout size={22}/></div><div><strong>Meu Plantio</strong><span>Seu cultivo, bem cuidado.</span></div></div>
-      <button className="icon-button" aria-label="Premium" onClick={() => alert('A área Premium será implementada em uma próxima etapa.')}><Crown size={19}/></button>
+      <button className="icon-button" aria-label="Conhecer o Premium" onClick={()=>setTab('Premium')}><Crown size={19}/></button>
     </header>
     <main>
-      {tab === 'Início' && <>
-        <section className="welcome"><div><span className="eyebrow">{today}</span><h1>Olá! Como está<br/>sua plantação?</h1><p>Um pouquinho de cuidado faz tudo crescer.</p></div><div className="sun-art"><Sun size={34}/><span>☘</span></div></section>
-        <section className="stats">
-          <div className="stat-card"><span className="stat-icon green"><Sprout size={18}/></span><strong>{plants.length}</strong><small>Plantios ativos</small></div>
-          <div className="stat-card"><span className="stat-icon blue"><Droplets size={18}/></span><strong>{plants.filter(p=>p.water==='Hoje'||p.water==='Definir').length}</strong><small>Cuidados hoje</small></div>
-        </section>
-        <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Seus plantios</h2></div><button className="text-button" onClick={()=>setTab('Plantios')}>Ver todos <ChevronRight size={16}/></button></div>
-        {plants.length ? <div className="plant-list">{plants.slice(0,3).map(p=><PlantCard key={p.id} plant={p} onWater={markWatered}/>)}</div> : <Empty onAdd={()=>setShowForm(true)}/>}
-        <section className="tip"><div className="tip-icon"><Sun size={20}/></div><div><b>Dica do dia</b><p>Observe suas plantas diariamente. Folhas, solo e iluminação ajudam a identificar o que elas precisam.</p></div></section>
-      </>}
-      {tab === 'Plantios' && <>
-        <div className="page-title"><span className="eyebrow">SEU ESPAÇO VERDE</span><h1>Meus plantios</h1><p>Acompanhe cada planta de perto.</p></div>
-        <label className="search"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar planta..."/></label>
-        {filtered.length ? <div className="plant-list">{filtered.map(p=><PlantCard key={p.id} plant={p} onWater={markWatered} onRemove={removePlant}/>)}</div> : <Empty onAdd={()=>setShowForm(true)}/>}
-      </>}
-      {tab === 'Calendário' && <div className="page-title"><span className="eyebrow">ORGANIZAÇÃO</span><h1>Calendário</h1><p>Seus cuidados em um só lugar.</p><div className="coming"><CalendarDays size={28}/><b>Seu calendário está sendo preparado</b><span>Na próxima etapa vamos adicionar regas, adubação e previsão de colheita.</span></div></div>}
-      {tab === 'Cuidados' && <div className="page-title"><span className="eyebrow">ROTINA DE CULTIVO</span><h1>Cuidados</h1><p>Pequenas ações fazem a diferença.</p><div className="care-grid"><div><Droplets/><b>Rega</b><span>Registre quando molhar suas plantas.</span></div><div><Shovel/><b>Adubação</b><span>Acompanhe a nutrição do solo.</span></div><div><Flower2/><b>Colheita</b><span>Registre suas colheitas.</span></div></div></div>}
+      {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
+      {tab === 'Plantios' && <section>
+        <PageTitle eyebrow="SEU ESPAÇO VERDE" title="Meus plantios" subtitle="Acompanhe cada planta de perto."/>
+        <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar planta ou local..."/></label>
+        <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
+        {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
+      </section>}
+      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask}/>}
+      {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
+      {tab === 'Cuidados' && <section><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registre o que você fez pelas suas plantas."/>
+        <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
+        <div className="care-grid">{careTypes.map(({value,icon:Icon})=><div key={value}><Icon/><b>{value}</b><span>{value==='Rega'?'Registre quando molhar suas plantas.':value==='Adubação'?'Acompanhe a nutrição do solo.':value==='Poda'?'Anote podas e manutenção.':value==='Colheita'?'Guarde o registro da sua colheita.':'Anote observações importantes.'}</span></div>)}</div>
+        <h2 className="subheading">Histórico de cuidados</h2>
+        {data.care.length ? <div className="record-list">{data.care.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={(plants.find(p=>p.id===c.plantId)?.name||'Plantio removido')+(c.notes?' · '+c.notes:'')}/>)}</div> : <p className="muted">Seus registros de rega, adubação, poda e colheita aparecerão aqui.</p>}
+      </section>}
+      {tab === 'Calendário' && <section><PageTitle eyebrow="ORGANIZAÇÃO" title="Calendário" subtitle="Planeje os próximos cuidados e tarefas."/>
+        <button className="primary-button full-button" onClick={()=>openTask()}><CalendarPlus size={17}/> Adicionar tarefa</button>
+        {overdueTasks.length>0 && <TaskSection title="Atrasadas" tasks={overdueTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} overdue/>}
+        <TaskSection title="Para hoje" tasks={todayTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
+        <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==todayISO()).slice(0,30)} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
+        {!data.tasks.length && <div className="empty"><CalendarDays size={32}/><b>Sua agenda começa aqui</b><p>Crie lembretes de rega, adubação, poda e colheita.</p></div>}
+      </section>}
+      {tab === 'Diário' && <section><PageTitle eyebrow="MEMÓRIAS DO CULTIVO" title="Diário de cultivo" subtitle="Registre mudanças, fotos e descobertas por escrito."/>
+        <button className="primary-button full-button" onClick={()=>openDiary()}><Plus size={17}/> Nova anotação</button>
+        {data.diary.length ? <div className="record-list">{data.diary.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)} · {plants.find(p=>p.id===d.plantId)?.name||'Meu jardim'}</span><b>{d.title||'Anotação do cultivo'}</b><p>{d.notes}</p></article>)}</div> : <div className="empty"><BookOpen size={32}/><b>Seu diário está vazio</b><p>Conte como suas plantas estão crescendo.</p></div>}
+      </section>}
+      {tab === 'Premium' && <Premium/>}
     </main>
-    <button className="fab" onClick={()=>setShowForm(true)} aria-label="Adicionar plantio"><Plus size={25}/></button>
-    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={20}/><span>{label}</span></button>)}</nav>
-    {showForm && <div className="modal-backdrop" onClick={()=>setShowForm(false)}><form className="modal" onSubmit={addPlant} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">NOVO CULTIVO</span><h2>Adicionar plantio</h2></div><button type="button" className="icon-button" onClick={()=>setShowForm(false)}><X size={20}/></button></div><label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Variedade (opcional)<input placeholder="Ex.: Cereja" value={form.variety} onChange={e=>setForm({...form,variety:e.target.value})}/></label><label>Data do plantio<input type="date" value={form.plantedAt} onChange={e=>setForm({...form,plantedAt:e.target.value})}/></label><button className="primary-button" type="submit"><Check size={18}/> Salvar plantio</button></form></div>}
+    <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
+    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+
+    {modal==='plant' && <Modal title={editingId?'Editar plantio':'Adicionar plantio'} eyebrow="SEU JARDIM" onClose={()=>setModal('')}><form onSubmit={savePlant}>
+      <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
+      <label>Variedade<input placeholder="Ex.: Cereja" value={plantForm.variety} onChange={e=>setPlantForm({...plantForm,variety:e.target.value})}/></label>
+      <label>Data do plantio<input type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
+      <label>Local do plantio<input placeholder="Ex.: Canteiro do quintal" value={plantForm.location} onChange={e=>setPlantForm({...plantForm,location:e.target.value})}/></label>
+      <div className="form-two"><label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label><label>Previsão de colheita (dias)<input type="number" min="1" max="500" value={plantForm.harvestDays} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value})}/></label></div>
+      <label>Observações<textarea rows="3" placeholder="Anote detalhes do plantio..." value={plantForm.notes} onChange={e=>setPlantForm({...plantForm,notes:e.target.value})}/></label>
+      <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar plantio</button>
+    </form></Modal>}
+    {modal==='care' && <Modal title="Registrar cuidado" eyebrow="HISTÓRICO" onClose={()=>setModal('')}><form onSubmit={saveCare}>
+      <label>Planta<select required value={careForm.plantId} onChange={e=>setCareForm({...careForm,plantId:e.target.value})}><option value="">Selecione uma planta</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>Tipo de cuidado<select value={careForm.type} onChange={e=>setCareForm({...careForm,type:e.target.value})}>{careTypes.map(t=><option key={t.value}>{t.value}</option>)}</select></label>
+      <label>Data<input type="date" value={careForm.date} onChange={e=>setCareForm({...careForm,date:e.target.value})}/></label>
+      <label>Observações<textarea rows="3" placeholder="O que foi feito?" value={careForm.notes} onChange={e=>setCareForm({...careForm,notes:e.target.value})}/></label>
+      <button className="primary-button full-button" type="submit" disabled={!careForm.plantId}><Check size={18}/> Salvar registro</button>
+    </form></Modal>}
+    {modal==='task' && <Modal title="Nova tarefa" eyebrow="AGENDA" onClose={()=>setModal('')}><form onSubmit={saveTask}>
+      <label>Nome da tarefa<input required placeholder="Ex.: Regar canteiro" value={taskForm.title} onChange={e=>setTaskForm({...taskForm,title:e.target.value})}/></label>
+      <label>Planta (opcional)<select value={taskForm.plantId} onChange={e=>setTaskForm({...taskForm,plantId:e.target.value})}><option value="">Tarefa geral</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>Tipo<select value={taskForm.type} onChange={e=>setTaskForm({...taskForm,type:e.target.value})}>{careTypes.map(t=><option key={t.value}>{t.value}</option>)}</select></label>
+      <label>Data<input required type="date" value={taskForm.date} onChange={e=>setTaskForm({...taskForm,date:e.target.value})}/></label>
+      <label>Observações<textarea rows="2" value={taskForm.notes} onChange={e=>setTaskForm({...taskForm,notes:e.target.value})}/></label>
+      <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar tarefa</button>
+    </form></Modal>}
+    {modal==='diary' && <Modal title="Nova anotação" eyebrow="DIÁRIO DE CULTIVO" onClose={()=>setModal('')}><form onSubmit={saveDiary}>
+      <label>Planta (opcional)<select value={diaryForm.plantId} onChange={e=>setDiaryForm({...diaryForm,plantId:e.target.value})}><option value="">Meu jardim</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>Data<input type="date" value={diaryForm.date} onChange={e=>setDiaryForm({...diaryForm,date:e.target.value})}/></label>
+      <label>Título<input placeholder="Ex.: Primeiras flores" value={diaryForm.title} onChange={e=>setDiaryForm({...diaryForm,title:e.target.value})}/></label>
+      <label>Anotação<textarea rows="5" placeholder="O que aconteceu com sua planta?" value={diaryForm.notes} onChange={e=>setDiaryForm({...diaryForm,notes:e.target.value})}/></label>
+      <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar anotação</button>
+    </form></Modal>}
   </div>
 }
-function PlantCard({plant,onWater,onRemove}) {
- return <article className="plant-card"><div className="plant-emoji">{plant.emoji||'🌱'}</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'} · {plant.stage}</span><small><Droplets size={13}/> {plant.water}</small></div><div className="plant-actions"><button title="Marcar como regada" onClick={()=>onWater(plant.id)}><Droplets size={17}/></button>{onRemove&&<button title="Excluir plantio" onClick={()=>onRemove(plant.id)}><X size={17}/></button>}</div></article>
+
+function PageTitle({eyebrow,title,subtitle}) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div> }
+function Home({plants,tasks,overdue,onGo,onAdd,onTask,onOpen}) {
+  const next = [...overdue,...tasks].slice(0,3)
+  return <>
+    <section className="welcome"><div><span className="eyebrow">{new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</span><h1>Olá! Como está<br/>sua plantação?</h1><p>Um pouquinho de cuidado faz tudo crescer.</p></div><div className="sun-art"><Sun size={34}/><span>☘</span></div></section>
+    <section className="stats"><div className="stat-card"><span className="stat-icon green"><Sprout size={18}/></span><strong>{plants.filter(p=>p.status!=='Finalizado').length}</strong><small>Plantios ativos</small></div><div className="stat-card"><span className="stat-icon blue"><Droplets size={18}/></span><strong>{tasks.length+overdue.length}</strong><small>Tarefas para hoje</small></div></section>
+    <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Seus plantios</h2></div><button className="text-button" onClick={()=>onGo('Plantios')}>Ver todos <ChevronRight size={16}/></button></div>
+    {plants.length?<div className="plant-list">{plants.filter(p=>p.status!=='Finalizado').slice(0,3).map(p=><PlantCard key={p.id} plant={p} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
+    <section className="tip"><div className="tip-icon"><Sun size={20}/></div><div><b>Dica do dia</b><p>Observe suas plantas diariamente. Folhas, solo e iluminação ajudam a identificar o que elas precisam.</p></div></section>
+    <div className="section-heading task-heading"><div><span className="eyebrow">ORGANIZAÇÃO</span><h2>Cuidados próximos</h2></div><button className="text-button" onClick={()=>onGo('Calendário')}>Agenda <ChevronRight size={16}/></button></div>
+    {next.length?next.map(t=><TaskRow key={t.id} task={t} plantName="Tarefa" onToggle={onTask}/>):<p className="muted">Nenhuma tarefa pendente para hoje. Você pode organizar sua rotina na agenda.</p>}
+  </>
 }
+function PlantCard({plant,onOpen,onWater}) {
+  const nextHarvest = plant.plantedAt && plant.harvestDays ? plusDays(plant.plantedAt,plant.harvestDays) : null
+  return <article className="plant-card" onClick={onOpen} role="button" tabIndex="0" onKeyDown={e=>e.key==='Enter'&&onOpen?.()}>
+    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><CalendarDays size={13}/> Plantada em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> Colheita estimada: {formatDate(nextHarvest)}</small>}</div>
+    {onWater&&<button className="plant-action" title="Registrar cuidado" onClick={e=>{e.stopPropagation();onWater()}}><Droplets size={17}/></button>}
+  </article>
+}
+function PlantDetails({plant,care,diary,tasks,onBack,onEdit,onDelete,onCare,onTask,onDiary,onTaskDone}) {
+  const harvest = plusDays(plant.plantedAt,plant.harvestDays||90)
+  return <section><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
+    <div className="detail-hero"><div className="detail-emoji">🌱</div><span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{plant.status||'Ativo'}</span></div>
+    <div className="detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button></div>
+    <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div><div><small>Colheita estimada</small><b>{formatDate(harvest)}</b></div><div><small>Intervalo de rega</small><b>A cada {plant.wateringDays||2} dias</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
+    {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
+    <h2 className="subheading">Tarefas deste plantio</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} onToggle={onTaskDone}/>):<p className="muted">Nenhuma tarefa cadastrada.</p>}
+    <h2 className="subheading">Histórico de cuidados</h2>{care.length?care.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={c.notes}/>):<p className="muted">Nenhum cuidado registrado ainda.</p>}
+    <h2 className="subheading">Diário</h2>{diary.length?diary.map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)}</span><b>{d.title||'Anotação'}</b><p>{d.notes}</p></article>):<p className="muted">Nenhuma anotação para esta planta.</p>}
+    <button className="danger-button" onClick={onDelete}><Trash2 size={16}/> Excluir plantio</button>
+  </section>
+}
+function TaskSection({title,tasks,plants,onToggle,onRemove,overdue}) { return <div className="task-section"><h2 className="subheading">{title} {tasks.length>0&&<span>{tasks.length}</span>}</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} plantName={plants.find(p=>p.id===t.plantId)?.name} onToggle={onToggle} onRemove={onRemove} overdue={overdue}/>):<p className="muted">Nenhuma tarefa nesta seção.</p>}</div> }
+function TaskRow({task,plantName,onToggle,onRemove,overdue}) { return <article className={'task-row '+(overdue?'overdue':'')}><button className={'task-check '+(task.done?'done':'')} onClick={()=>onToggle(task.id)} aria-label="Concluir tarefa">{task.done&&<Check size={14}/>}</button><div className="task-copy"><b>{task.title||task.type}</b><span>{plantName||task.type} · {formatDate(task.date)}</span>{task.notes&&<small>{task.notes}</small>}</div>{onRemove&&<button className="mini-action" onClick={()=>onRemove(task.id)} aria-label="Excluir tarefa"><X size={16}/></button>}</article> }
+function Record({title,date,description}) { return <article className="record-row"><span className="record-icon"><Leaf size={17}/></span><div><b>{title}</b><small>{formatDate(date)}</small>{description&&<p>{description}</p>}</div></article> }
 function Empty({onAdd}) { return <div className="empty"><span>🌱</span><b>Nenhum plantio por aqui ainda</b><p>Adicione sua primeira planta para começar.</p><button className="primary-button" onClick={onAdd}><Plus size={17}/> Adicionar planta</button></div> }
+function Modal({title,eyebrow,onClose,children}) { return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" onClick={onClose}><X size={20}/></button></div>{children}</div></div> }
+function Premium() { return <section><PageTitle eyebrow="MEU PLANTIO" title="Conheça o Premium" subtitle="Mais ferramentas para acompanhar seu jardim."/><div className="premium-card"><Crown size={30}/><h2>Seu cultivo, com ainda mais possibilidades.</h2><p>Estamos preparando os recursos Premium para uma próxima etapa.</p></div><div className="premium-list">{['Plantios ilimitados','Calendário avançado e lembretes','Histórico completo de cultivo','Relatórios e exportação em PDF','Controle de gastos com o jardim'].map(item=><div key={item}><Check size={17}/>{item}</div>)}</div><p className="muted">A assinatura e os pagamentos pela Google Play serão ativados somente depois dos testes e da configuração oficial da loja.</p></section> }
