@@ -65,5 +65,26 @@ export const perfisCultivo = {
       careNotes: ['Priorizar solo profundo e bem drenado.', 'O manejo inclui propagação, poda, polinização e adubação, conforme sistema e orientação técnica.']
     },
     sourceIds: ['embrapaMaracuja']
-  }
+  },
+
+  acelga: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:5,max:8}, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual'] },
+  agriao: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:6,max:8}, transplantDays:null, directSow:false, wateringCheckDays:1, harvestDays:{min:60,max:70}, wateringGuidance:'Gosta de umidade; confira o solo com frequência e mantenha úmido sem encharcar.' }, sourceIds:['embrapaHortasManual','ematerRondonia'] },
+  almeirao: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:6,max:8}, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual','ematerRondonia'] },
+  chicoria: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:5,max:8}, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual'] },
+  'couve-de-folha': { status:'parcial', scientificName:null, profile:{ germinationDays:{min:4,max:8}, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:90}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual','ematerRondonia'] },
+  'couve-chinesa': { status:'parcial', scientificName:null, profile:{ germinationDays:{min:5,max:7}, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['hortaNaturalApostila'] },
+  'couve-de-bruxelas': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  espinafre: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'espinafre-da-nova-zelandia': { status:'parcial', scientificName:null, profile:{ germinationDays:null, transplantDays:null, directSow:true, wateringCheckDays:2, harvestDays:{min:60,max:80}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['catiHortalicas'] },
+  rucula: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:4,max:7}, transplantDays:null, directSow:true, wateringCheckDays:2, harvestDays:{min:35,max:50}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['catiHortalicas'] },
+  mostarda: { status:'parcial', scientificName:null, profile:{ germinationDays:{min:4,max:7}, transplantDays:{min:20,max:30}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['hortaNaturalApostila'] },
+  repolho: { status:'parcial', scientificName:'Brassica oleracea var. capitata', profile:{ germinationDays:{min:4,max:8}, transplantDays:{min:28,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:90,max:120}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaProducaoMudas','ematerRondonia'] },
+  'couve-flor': { status:'parcial', scientificName:'Brassica oleracea var. botrytis', profile:{ germinationDays:{min:4,max:8}, transplantDays:{min:28,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:90,max:120}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaProducaoMudas','ematerRondonia'] },
+  brocolis: { status:'parcial', scientificName:'Brassica oleracea var. italica', profile:{ germinationDays:{min:4,max:8}, transplantDays:{min:28,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:90,max:100}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaProducaoMudas','ematerRondonia'] },
+  salsao: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  taioba: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  'ora-pro-nobis': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
+  bertalha: { status:'parcial', scientificName:null, profile:{ germinationDays:null, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual'] },
+  jambu: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] }
+
 }
