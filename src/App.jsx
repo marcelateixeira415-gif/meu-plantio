@@ -16,7 +16,7 @@ import {
   Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
   X, Check, Flower2, Shovel, Crown, Pencil, Trash2, BookOpen, Clock3,
   ClipboardList, CircleCheck, CalendarPlus, ArrowLeft, Camera, Heart,
-  CloudSun, Scissors, Apple, Filter, Info, Settings
+  CloudSun, Scissors, Apple, Filter, Info, Settings, MoreVertical
 } from 'lucide-react'
 
 const STORAGE_KEY = 'meu-plantio-dados-v2'
@@ -76,6 +76,7 @@ export default function App() {
   const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') !== 'false')
   const [tab, setTab] = useState('Início')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [modal, setModal] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -300,7 +301,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Sprout size={22}/></div><div><strong>Meu Plantio</strong><span>Seu cultivo, bem cuidado.</span></div></div>
-      <button className="icon-button" aria-label="Configurações" onClick={()=>setTab('Configurações')}><Settings size={19}/></button><button className="icon-button" aria-label="Conhecer o Premium" onClick={()=>setTab('Premium')}><Crown size={19}/></button>
+      <div className="top-menu-wrap"><button className="icon-button menu-trigger" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreVertical size={21}/></button>{menuOpen && <><button className="menu-dismiss" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}></button><div className="top-menu">{[['Diário',BookOpen],['Biblioteca',Flower2],['Configurações',Settings],['Premium',Crown]].map(([label,Icon])=><button key={label} onClick={()=>{setTab(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span><ChevronRight size={15}/></button>)}</div></>}</div>
     </header>
     <main>
       {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
@@ -336,7 +337,7 @@ export default function App() {
       {tab === 'Premium' && <Premium/>}
     </main>
     <button className="fab" onClick={()=>tab==='Calendário'?openTask():tab==='Diário'?openDiary():tab==='Financeiro'?openExpense():openNewPlant()} aria-label="Adicionar"><Plus size={25}/></button>
-    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Diário',BookOpen],['Biblioteca',Flower2],['Financeiro',ClipboardList]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+    <nav className="bottom-nav">{[['Início',Sprout],['Plantios',Leaf],['Cuidados',Droplets],['Calendário',CalendarDays],['Financeiro',ClipboardList]].map(([label,Icon])=><button key={label} className={tab===label?'active':''} onClick={()=>setTab(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
 
     {modal==='plant' && <Modal title={editingId?'Editar plantio':'Adicionar plantio'} eyebrow="SEU JARDIM" onClose={()=>setModal('')}><form onSubmit={savePlant}>
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
