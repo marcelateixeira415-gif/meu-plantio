@@ -230,7 +230,7 @@ export default function App() {
         const transplantText = String(guide.transplant || '').toLocaleLowerCase('pt-BR')
         const harvestAnchor = String(guide.harvestAnchor || '').toLocaleLowerCase('pt-BR')
         const isSeedling = plantForm.plantingMode === 'seedling'
-        const sowingDate = isSeedling ? plantForm.sowingDate : plantForm.plantedAt
+        const sowingDate = isSeedling ? plantForm.sowingDate : (plantForm.plantingMode === 'direct' ? plantForm.plantedAt : '')
         const transplantMatch = transplantText.match(/(\d+)\s*(?:-|a|–|até)\s*(\d+)?\s*dias?\s+ap[oó]s\s+germinar/)
         const transplantDays = transplantMatch ? Number(transplantMatch[1]) : null
         if (sowingDate && germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(sowingDate,germination), notes:'Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.', done:false })
