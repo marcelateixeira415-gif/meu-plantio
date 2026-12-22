@@ -225,12 +225,18 @@ export default function App() {
       const guide = cropGuides.find(item => item.name.toLocaleLowerCase('pt-BR') === plantForm.name.trim().toLocaleLowerCase('pt-BR'))
       if (guide) {
         const generated = []
+        const method = String(guide.plantingMethod || '').toLocaleLowerCase('pt-BR')
+        const isDirectSowing = /semeadura direta|semear diretamente|plantio direto|semeia direto|sementes direto/.test(method)
+        const harvestAnchor = String(guide.harvestAnchor || '').toLocaleLowerCase('pt-BR')
         const germination = firstDayValue(guide.germination)
-        const transplant = firstDayValue(guide.transplant)
         const harvest = firstDayValue(guide.harvest)
-        if (germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(plantForm.plantedAt,germination), notes:'Prazo de referência da biblioteca: '+guide.germination, done:false })
-        if (transplant && !/não transplanta/i.test(guide.transplant)) generated.push({ id:id+2, plantId:id, title:'Verificar se '+guide.name+' está pronta para o canteiro', type:'Observação', date:plusDays(plantForm.plantedAt,transplant), notes:'Referência da biblioteca: '+guide.transplant, done:false })
-        if (harvest) generated.push({ id:id+3, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,harvest), notes:'Prazo de referência da biblioteca: '+guide.harvest, done:false })
+        // A data cadastrada só serve como semeadura quando o método da biblioteca
+        // deixa claro que o cultivo começa por semeadura direta.
+        if (isDirectSowing && germination) generated.push({ id:id+1, plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(plantForm.plantedAt,germination), notes:'Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.', done:false })
+        // Prazos após germinação ou transplantio não são contados da data de plantio.
+        // Colheita só ganha data automática quando a planilha confirma semeadura como marco
+        // e o método é semeadura direta. Outros marcos permanecem informativos na Biblioteca.
+        if (isDirectSowing && harvest && /semeadura/.test(harvestAnchor)) generated.push({ id:id+2, plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,harvest), notes:'Prazo de referência: '+guide.harvest+'. Contagem a partir da semeadura; é uma estimativa.', done:false })
         if (generated.length) update('tasks', [...generated, ...data.tasks])
       }
     }
@@ -409,8 +415,14 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
       <p><strong>Germinação:</strong> {item.germination || 'Não informado'}</p>
       <p><strong>Muda vai para o canteiro:</strong> {item.transplant || 'Não informado'}</p>
       <p><strong>Tempo até colher:</strong> {item.harvest || 'Não informado'}</p>
+      <p><strong>Contagem da colheita:</strong> {item.harvestAnchor || 'Marco não informado'}</p>
       <p><strong>Referência de rega:</strong> {item.watering || 'Observar a umidade do solo'}</p>
+      {item.wateringGuidance && <p><strong>Como verificar a rega:</strong> {item.wateringGuidance}</p>}
+      {item.confidence && <p><strong>Confiabilidade da pesquisa:</strong> {item.confidence}</p>}
+      {item.searchResult && <p><strong>Resultado da pesquisa:</strong> {item.searchResult}</p>}
+      {item.technicalNote && <p><strong>Nota técnica:</strong> {item.technicalNote}</p>}
       {item.notes && <p><strong>Observações:</strong> {item.notes}</p>}
+      {item.sources && <p><strong>Fontes consultadas:</strong> {item.sources.split(/\\n|;\\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\\/\\/[^\\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">{url[0]}</a> : <span key={index}>{source}</span> })}</p>}
     </div></article>)}</div>
     {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
     <p className="muted library-note">Os dados e a grafia foram preservados da planilha. A frequência indicada serve para verificar a umidade do solo; regue somente quando necessário. Os prazos são referências e podem variar conforme as condições do cultivo.</p>
