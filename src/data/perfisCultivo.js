@@ -85,7 +85,7 @@ export const perfisCultivo = {
   taioba: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
   'ora-pro-nobis': { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
   bertalha: { status:'parcial', scientificName:null, profile:{ germinationDays:null, transplantDays:{min:25,max:35}, directSow:false, wateringCheckDays:2, harvestDays:{min:60,max:70}, wateringGuidance:'Verifique a umidade do solo; regue somente se necessário.' }, sourceIds:['embrapaHortasManual'] },
-  jambu: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] }
+  jambu: { status:'catalogo', scientificName:null, profile:null, sourceIds:[] },
 
 
   // Lote 2 — hortaliças de frutos. Campos sem fonte específica permanecem null.
