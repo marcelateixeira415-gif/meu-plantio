@@ -200,3 +200,23 @@ main { padding-bottom: 30px; }
 
 /* Acessibilidade: tipografia ampliada para leitura confortável */
 body{font-size:16px}.brand strong{font-size:19px}.brand span{font-size:13px}.eyebrow{font-size:12px;letter-spacing:1.1px}.welcome p,.page-title p{font-size:15px;line-height:1.5}.welcome h1{font-size:29px;line-height:1.2}.page-title h1{font-size:30px;line-height:1.2}.section-heading h2,.subheading{font-size:21px}.stat-card strong{font-size:23px}.stat-card small,.text-button{font-size:13px}.plant-info b,.record-row b,.task-copy b,.diary-card b{font-size:15px}.plant-info span,.plant-info small,.record-row small,.task-copy span,.task-copy small{font-size:13px;line-height:1.45}.tip b{font-size:15px}.tip p,.muted,.detail-note p,.diary-card p,.record-row p{font-size:15px;line-height:1.55}.primary-button,.danger-button,.back-button{font-size:14px}.bottom-nav button{font-size:12px;gap:5px}.detail-actions button{font-size:12px}.detail-grid small,.detail-grid b,.detail-note b,.status-pill{font-size:13px}.modal label{font-size:14px}.modal input,.modal select,.modal textarea{font-size:15px}.filter-row button{font-size:13px}.library-summary span,.library-filter,.library-card span,.library-card small,.library-card-content p,.library-results>b{font-size:13px;line-height:1.5}.library-card b{font-size:15px}.top-menu button{font-size:15px}.empty b,.coming b{font-size:16px}.empty p,.coming span{font-size:14px;line-height:1.5}@media(max-width:380px){.bottom-nav button{font-size:11px}.detail-actions button{font-size:11px}}
+
+
+/* Barra inferior compacta: evita área vazia e mantém distância do botão flutuante */
+.app-shell{padding-bottom:78px}
+.bottom-nav{
+  height:68px;
+  padding:5px 6px;
+  align-items:center;
+  justify-content:space-around;
+}
+.bottom-nav button{
+  height:56px;
+  flex:1 1 0;
+  min-width:0;
+  align-content:center;
+  gap:4px;
+  padding:2px 0;
+}
+.fab{bottom:80px}
+@media(max-width:380px){.bottom-nav button{font-size:11px}}
