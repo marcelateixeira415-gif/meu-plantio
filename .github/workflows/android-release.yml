@@ -142,17 +142,17 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
-          default_config = re.search(r"defaultConfig\\s*\\{", text)
+          default_config = re.search(r"defaultConfig\s*\{", text)
           if not default_config:
               raise SystemExit("Bloco defaultConfig não encontrado em app/build.gradle.")
           start = default_config.end()
-          version_code = re.search(r"versionCode\\s+\\d+", text[start:])
-          version_name = re.search(r'versionName\\s+"[^"]+"', text[start:])
+          version_code = re.search(r"versionCode\s+\\d+", text[start:])
+          version_name = re.search(r'versionName\s+"[^"]+"', text[start:])
           if not version_code or not version_name:
               raise SystemExit("Não foi possível localizar versionCode/versionName.")
           text = text[:start + version_code.start()] + "versionCode 2" + text[start + version_code.end():]
-          start = re.search(r"defaultConfig\\s*\\{", text).end()
-          version_name = re.search(r'versionName\\s+"[^"]+"', text[start:])
+          start = re.search(r"defaultConfig\s*\{", text).end()
+          version_name = re.search(r'versionName\s+"[^"]+"', text[start:])
           text = text[:start + version_name.start()] + 'versionName "1.0.1"' + text[start + version_name.end():]
           if "signingConfigs {" not in text:
               marker = "    buildTypes {"
