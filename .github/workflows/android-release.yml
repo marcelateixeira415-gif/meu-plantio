@@ -146,7 +146,7 @@ jobs:
           if not default_config:
               raise SystemExit("Bloco defaultConfig não encontrado em app/build.gradle.")
           start = default_config.end()
-          version_code = re.search(r"versionCode\s+\\d+", text[start:])
+          version_code = re.search(r"versionCode\s+\d+", text[start:])
           version_name = re.search(r'versionName\s+"[^"]+"', text[start:])
           if not version_code or not version_name:
               raise SystemExit("Não foi possível localizar versionCode/versionName.")
