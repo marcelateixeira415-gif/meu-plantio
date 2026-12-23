@@ -64,9 +64,9 @@ jobs:
 
           variables = Path("android/variables.gradle")
           text = variables.read_text()
-          text, n1 = re.subn(r"(compileSdkVersion\\s*=\\s*)\\d+", r"\\g<1>36", text, count=1)
-          text, n2 = re.subn(r"(targetSdkVersion\\s*=\\s*)\\d+", r"\\g<1>36", text, count=1)
-          text, n3 = re.subn(r"(minSdkVersion\\s*=\\s*)\\d+", r"\\g<1>24", text, count=1)
+          text, n1 = re.subn(r"(compileSdkVersion\s*=\s*)\d+", r"\g<1>36", text, count=1)
+          text, n2 = re.subn(r"(targetSdkVersion\s*=\s*)\d+", r"\g<1>36", text, count=1)
+          text, n3 = re.subn(r"(minSdkVersion\s*=\s*)\d+", r"\g<1>24", text, count=1)
           if n1 != 1 or n2 != 1 or n3 != 1:
               raise SystemExit("Não foi possível configurar compileSdkVersion=36, targetSdkVersion=36 e minSdkVersion=24.")
           variables.write_text(text)
@@ -92,11 +92,11 @@ jobs:
           build_types = text.find("buildTypes {")
           if build_types < 0:
               raise SystemExit("Bloco buildTypes não encontrado em app/build.gradle.")
-          release = re.search(r"release\\s*\\{", text[build_types:])
+          release = re.search(r"release\s*\{", text[build_types:])
           if not release:
               raise SystemExit("Bloco release de buildTypes não encontrado em app/build.gradle.")
           start = build_types + release.end()
-          text = text[:start] + '\\n            signingConfig signingConfigs.release' + text[start:]
+          text = text[:start] + '\n            signingConfig signingConfigs.release' + text[start:]
           gradle.write_text(text)
           PY
 
@@ -108,7 +108,7 @@ jobs:
           content = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
           if permission not in content:
-              content = content.replace('<application', permission + '\\n    <application', 1)
+              content = content.replace('<application', permission + '\n    <application', 1)
               manifest.write_text(content)
           PY
 
