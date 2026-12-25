@@ -150,10 +150,10 @@ jobs:
           version_name = re.search(r'versionName\s+"[^"]+"', text[start:])
           if not version_code or not version_name:
               raise SystemExit("Não foi possível localizar versionCode/versionName.")
-          text = text[:start + version_code.start()] + "versionCode 2" + text[start + version_code.end():]
+          text = text[:start + version_code.start()] + "versionCode 3" + text[start + version_code.end():]
           start = re.search(r"defaultConfig\s*\{", text).end()
           version_name = re.search(r'versionName\s+"[^"]+"', text[start:])
-          text = text[:start + version_name.start()] + 'versionName "1.0.1"' + text[start + version_name.end():]
+          text = text[:start + version_name.start()] + 'versionName "1.0.2"' + text[start + version_name.end():]
           if "signingConfigs {" not in text:
               marker = "    buildTypes {"
               signing = """    signingConfigs {
