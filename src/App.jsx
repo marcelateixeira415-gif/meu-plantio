@@ -7,6 +7,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import ProductionPlanning from './ProductionPlanning.jsx'
 
 const bibliotecaCultivos = cultivos.map(item => {
   const perfil = perfisCultivo[item.id]
@@ -34,10 +35,10 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat('pt-BR', {day:'2-d
 const loadData = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
-    if (saved) return { plants: saved.plants || [], care: saved.care || [], tasks: saved.tasks || [], diary: saved.diary || [], expenses: saved.expenses || [], revenues: saved.revenues || [] }
+    if (saved) return { plants: saved.plants || [], care: saved.care || [], tasks: saved.tasks || [], diary: saved.diary || [], expenses: saved.expenses || [], revenues: saved.revenues || [], productionPlans: saved.productionPlans || [] }
     const oldPlants = JSON.parse(localStorage.getItem('meu-plantio-plants') || '[]')
-    return { plants: oldPlants, care: [], tasks: [], diary: [], expenses: [], revenues: [] }
-  } catch { return { plants: [], care: [], tasks: [], diary: [], expenses: [], revenues: [] } }
+    return { plants: oldPlants, care: [], tasks: [], diary: [], expenses: [], revenues: [], productionPlans: [] }
+  } catch { return { plants: [], care: [], tasks: [], diary: [], expenses: [], revenues: [], productionPlans: [] } }
 }
 const careTypes = [
   { value:'Rega', icon:Droplets }, { value:'Adubação', icon:Shovel },
@@ -223,7 +224,7 @@ export default function App() {
         if (ids.length) await LocalNotifications.cancel({ notifications: ids })
       }
       ;['meu-plantio-dados-v2','meu-plantio-plants','meu-plantio-notification-time','meu-plantio-notifications-enabled'].forEach(key => localStorage.removeItem(key))
-      setData({ plants:[], care:[], tasks:[], diary:[], expenses:[], revenues:[] })
+      setData({ plants:[], care:[], tasks:[], diary:[], expenses:[], revenues:[], productionPlans:[] })
       setNotificationTime('08:00')
       setNotificationsEnabled(false)
       setSelectedId(null)
@@ -235,7 +236,7 @@ export default function App() {
   }
   const exportBackup = async () => {
     try {
-      const backup = { app:'Meu Plantio', formatVersion:1, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
+      const backup = { app:'Meu Plantio', formatVersion:2, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
       const json = JSON.stringify(backup,null,2)
       const filename = 'meu-plantio-backup-'+todayISO()+'.json'
       if (Capacitor.isNativePlatform()) {
@@ -264,7 +265,7 @@ export default function App() {
       try {
         const backup = JSON.parse(String(reader.result||''))
         const restored = backup?.data
-        const keys = ['plants','care','tasks','diary','expenses','revenues']
+        const keys = ['plants','care','tasks','diary','expenses','revenues','productionPlans']
         if (backup?.app !== 'Meu Plantio' || !restored || !Array.isArray(restored.plants) || keys.some(key => restored[key] !== undefined && !Array.isArray(restored[key]))) throw new Error('Arquivo inválido')
         if (!window.confirm('Restaurar este backup? Os dados atuais deste aparelho serão substituídos pelos dados do arquivo.')) return
         const safeData = Object.fromEntries(keys.map(key => [key,Array.isArray(restored[key])?restored[key]:[]]))
@@ -380,11 +381,20 @@ export default function App() {
     setModal('')
   }
   const openPlant = (id) => { setSelectedId(id); setTab('Detalhes') }
+  const registerProductionLot = (plan, lotIndex, plantingDate) => {
+    const existing = (data.productionPlans || []).find(item => item.id === plan.id)
+    if (!existing || (existing.registeredLots || []).includes(lotIndex)) return
+    const id = Date.now()
+    const plant = { id, name:plan.cropName, variety:'Lote '+(lotIndex+1), plantingMode:'direct', sowingDate:'', plantedAt:plantingDate, location:'Produção contínua', wateringDays:'2', harvestDays:String(plan.harvestDays), notes:'Lote '+(lotIndex+1)+' do planejamento de produção contínua.', photo:'', status:'Ativo', createdAt:todayISO(), productionPlanId:plan.id, productionLotIndex:lotIndex }
+    const harvestTask = { id:id+1, plantId:id, title:'Verificar colheita do lote '+(lotIndex+1)+' de '+plan.cropName, type:'Colheita', date:plusDays(plantingDate, Number(plan.harvestDays)), notes:'Previsão estimada do planejamento de produção contínua. Observe o desenvolvimento real da cultura.', generatedHarvest:true, done:false }
+    setData(prev => ({ ...prev, plants:[plant,...prev.plants], tasks:[harvestTask,...prev.tasks], productionPlans:(prev.productionPlans||[]).map(item=>item.id===plan.id?{...item,registeredLots:[...(item.registeredLots||[]),lotIndex]}:item) }))
+    window.alert('Lote registrado em Meus plantios. A previsão de colheita foi adicionada ao calendário.')
+  }
 
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Sprout size={22}/></div><div><strong>Meu Plantio</strong><span>Seu cultivo, bem cuidado.</span></div></div>
-      <div className="top-menu-wrap"><button className="icon-button menu-trigger" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreVertical size={21}/></button>{menuOpen && <><button className="menu-dismiss" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}></button><div className="top-menu">{[['Diário',BookOpen],['Biblioteca',Flower2],['Configurações',Settings],['Apoiar o projeto',Heart]].map(([label,Icon])=><button key={label} onClick={()=>{setTab(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span><ChevronRight size={15}/></button>)}</div></>}</div>
+      <div className="top-menu-wrap"><button className="icon-button menu-trigger" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreVertical size={21}/></button>{menuOpen && <><button className="menu-dismiss" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}></button><div className="top-menu">{[['Diário',BookOpen],['Biblioteca',Flower2],['Produção contínua',Sprout],['Configurações',Settings],['Apoiar o projeto',Heart]].map(([label,Icon])=><button key={label} onClick={()=>{setTab(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span><ChevronRight size={15}/></button>)}</div></>}</div>
     </header>
     <main>
       {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
@@ -416,6 +426,7 @@ export default function App() {
       {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Veja quanto cada cultivo custou, quanto rendeu e o resultado."/>
       {(() => { const expenses=data.expenses||[], revenues=data.revenues||[]; const totalCost=expenses.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalRevenue=revenues.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalResult=totalRevenue-totalCost; const byPlant=plants.map(plant=>{const cost=expenses.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);const revenue=revenues.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);return {plant,cost,revenue,result:revenue-cost}}).filter(x=>x.cost||x.revenue);const generalCost=expenses.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);const generalRevenue=revenues.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);return <><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney(totalCost)}</b></div><div><small>Receitas</small><b>{formatMoney(totalRevenue)}</b></div><div><small>Resultado geral</small><b>{formatMoney(totalResult)}</b></div></div><p className="muted">Resultado = receitas menos gastos registrados. Lançamentos gerais também entram no resultado geral.</p><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Resultado por cultivo</h2>{byPlant.length?byPlant.map(item=><article className="record-row" key={item.plant.id}><span className="record-icon"><Sprout size={17}/></span><div><b>{item.plant.name}</b><small>Gastos: {formatMoney(item.cost)} · Receitas: {formatMoney(item.revenue)}</small><p><strong>Resultado: {formatMoney(item.result)}</strong>{item.revenue>0?' · Margem: '+(item.result/item.revenue*100).toFixed(1).replace('.',',')+'%':''}</p></div></article>):<p className="muted">Associe gastos e receitas a um plantio para acompanhar o resultado de cada cultivo.</p>}{(generalCost||generalRevenue)>0&&<p className="muted">Lançamentos gerais (sem plantio): gastos {formatMoney(generalCost)} · receitas {formatMoney(generalRevenue)} · resultado {formatMoney(generalRevenue-generalCost)}.</p>}<h2 className="subheading">Gastos registrados</h2>{expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)} onEdit={()=>editExpense(item)} onDelete={()=>deleteExpense(item.id)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{revenues.length?revenues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')} onEdit={()=>editRevenue(item)} onDelete={()=>deleteRevenue(item.id)}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</>})()}</section>}
       {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
+      {tab === 'Produção contínua' && <ProductionPlanning plans={data.productionPlans || []} cropGuides={cropGuides} onSave={plan=>update('productionPlans',[plan,...(data.productionPlans||[])])} onUpdate={plans=>update('productionPlans',plans)} onRegisterLot={registerProductionLot}/>}
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
         <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
         <div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações diárias</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)}/></label><p className="muted">O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
