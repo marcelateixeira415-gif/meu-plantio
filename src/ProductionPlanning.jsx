@@ -24,9 +24,10 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
   const crops = useMemo(() => (cropGuides || []).filter(item => item.name).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')), [cropGuides])
   const filteredCrops = crops.filter(item => item.name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))
 
-  const chooseCrop = name => {
-    const guide = crops.find(item => item.name === name)
-    setForm(prev => ({ ...prev, cropName:name, harvestDays:String(firstNumber(guide?.harvest) || prev.harvestDays || '') }))
+  const handleCropInput = name => {
+    const guide = crops.find(item => item.name.toLocaleLowerCase('pt-BR') === name.trim().toLocaleLowerCase('pt-BR'))
+    setForm(prev => ({ ...prev, cropName:name, harvestDays:guide ? String(firstNumber(guide.harvest) || prev.harvestDays || '') : prev.harvestDays }))
+    setSearch(name)
   }
   const save = event => {
     event.preventDefault()
@@ -69,7 +70,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
     <button className="primary-button full-button" onClick={()=>setShowForm(value=>!value)}><Plus size={18}/>{showForm?'Fechar cadastro':'Criar planejamento'}</button>
     {showForm && <form className="production-form" onSubmit={save}>
       <label>Qual cultura deseja produzir?
-        <input value={search} onChange={event=>{setSearch(event.target.value);setForm(prev=>({...prev,cropName:event.target.value}))}} list="production-crops" placeholder="Digite ou escolha uma cultura" required/>
+        <input value={search} onChange={event=>handleCropInput(event.target.value)} list="production-crops" placeholder="Digite ou escolha uma cultura" required/>
         <datalist id="production-crops">{filteredCrops.map(item=><option key={item.name} value={item.name}/>)}</datalist>
       </label>
       <div className="form-two">
