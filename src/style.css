@@ -266,3 +266,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .library-card b { color: #f4fff5; }
 :root[data-theme="dark"] .library-card span,
 :root[data-theme="dark"] .library-card small { color: #c4d8c8; }
+
+
+/* Planejamento de produção contínua */
+.production-form{display:grid;gap:13px;padding:15px;background:var(--card-bg,#fff);border:1px solid #edf1e9;border-radius:16px;margin:0 0 18px}
+.production-form label{display:grid;gap:7px;font-size:14px;font-weight:700;color:#526455}
+.production-form input,.production-form select,.production-form textarea{width:100%;min-width:0;min-height:44px;border:1px solid #e0e9dc;border-radius:12px;background:#fff;padding:10px 12px;color:#203329;font:400 15px system-ui,-apple-system,'Segoe UI',sans-serif}
+.production-form textarea{resize:vertical}
+.production-plans{display:grid;gap:14px;margin-top:18px}
+.production-plan-card{padding:15px;border:1px solid #e5ece2;border-radius:18px;background:#fff;min-width:0}
+.production-plan-head{display:flex;align-items:center;gap:10px;min-width:0}
+.production-icon{width:42px;height:42px;flex:none;border-radius:13px;background:#eaf3e8;color:#39764c;display:grid;place-items:center}
+.production-plan-title{display:grid;gap:4px;min-width:0;flex:1}
+.production-plan-title b{font-size:17px;overflow-wrap:anywhere}
+.production-plan-title span,.production-meta,.production-lot-info span{font-size:13px;color:#829183;line-height:1.45}
+.production-status{font-size:11px;font-weight:700;padding:5px 8px;border-radius:999px;white-space:nowrap}
+.production-status.active{background:#eaf3e8;color:#39764c}
+.production-status.paused{background:#f3f0e8;color:#88764b}
+.production-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.production-plan-card h3{font-size:15px;margin:16px 0 8px}
+.production-lot{display:flex;align-items:center;gap:9px;padding:10px 0;border-top:1px solid #edf1e9;min-width:0}
+.production-lot-number{width:29px;height:29px;flex:none;border-radius:9px;background:#f0f5eb;color:#39764c;display:grid;place-items:center;font-size:12px;font-weight:800}
+.production-lot-info{display:grid;gap:3px;min-width:0;flex:1}
+.production-lot-info b{font-size:13px;overflow-wrap:anywhere}
+.lot-registered{display:flex;align-items:center;gap:4px;color:#39764c;font-size:11px;font-weight:700;white-space:nowrap}
+.production-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.production-actions button{min-height:38px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 11px;border-radius:11px;font-size:12px}
+.production-actions .secondary-button{border:1px solid #dce8d9;background:#f4f8f1;color:#39764c}
+.production-actions .danger-button{width:auto;margin:0;border:1px solid #f0d9d3;background:#fff8f6;color:#a44d3c}
+:root[data-theme="dark"] .production-form,:root[data-theme="dark"] .production-plan-card{background:#223329;border-color:#354b3b;color:#e5eee6}
+:root[data-theme="dark"] .production-form label,:root[data-theme="dark"] .production-plan-title b,:root[data-theme="dark"] .production-plan-card h3,:root[data-theme="dark"] .production-lot-info b{color:#e5eee6}
+:root[data-theme="dark"] .production-form input,:root[data-theme="dark"] .production-form select,:root[data-theme="dark"] .production-form textarea{background:#142019;border-color:#405746;color:#e5eee6}
+:root[data-theme="dark"] .production-lot{border-color:#354b3b}
+@media(max-width:380px){.production-plan-head{flex-wrap:wrap}.production-status{margin-left:52px}.production-actions{display:grid;grid-template-columns:1fr}.production-actions button{width:100%}}
