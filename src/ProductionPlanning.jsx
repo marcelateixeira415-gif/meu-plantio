@@ -45,6 +45,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
       notes:form.notes.trim(),
       active:true,
       registeredLots:[],
+      lotsAhead:8,
       createdAt:todayISO()
     }
     onSave(plan)
@@ -94,7 +95,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
     <div className="production-plans">
       {plans.map(plan => {
         const registered = plan.registeredLots || []
-        const lots = Array.from({length:8},(_,index)=>({index,plantingDate:plusDays(plan.startDate,index*Number(plan.intervalDays)),harvestDate:plusDays(plan.startDate,index*Number(plan.intervalDays)+Number(plan.harvestDays))}))
+        const lots = Array.from({length:Math.max(8,Number(plan.lotsAhead)||8)},(_,index)=>({index,plantingDate:plusDays(plan.startDate,index*Number(plan.intervalDays)),harvestDate:plusDays(plan.startDate,index*Number(plan.intervalDays)+Number(plan.harvestDays))}))
         const nextLot = lots.find(lot=>!registered.includes(lot.index))
         return <article className="production-plan-card" key={plan.id}>
           <div className="production-plan-head">
@@ -113,7 +114,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
             <div className="production-lot-info"><b>Plantio: {formatDate(lot.plantingDate)}</b><span>Colheita estimada: {formatDate(lot.harvestDate)}</span></div>
             {registered.includes(lot.index) ? <span className="lot-registered"><CheckCircle2 size={15}/> Registrado</span> : plan.active && <button className="mini-action" onClick={()=>onRegisterLot(plan,lot.index,lot.plantingDate)} aria-label={'Registrar lote '+(lot.index+1)}><Plus size={17}/></button>}
           </div>)}
-          <div className="production-actions">
+          <div className="production-actions"><button className="secondary-button" onClick={()=>updatePlan(plan.id,{lotsAhead:Math.max(8,Number(plan.lotsAhead)||8)+8})}><Plus size={15}/> Adicionar mais 8 lotes</button>
             <button className="secondary-button" onClick={()=>updatePlan(plan.id,{active:!plan.active})}>{plan.active?<Pause size={15}/>:<Play size={15}/>} {plan.active?'Pausar':'Retomar'}</button>
             <button className="danger-button" onClick={()=>removePlan(plan.id)}><Trash2 size={15}/> Excluir planejamento</button>
           </div>
