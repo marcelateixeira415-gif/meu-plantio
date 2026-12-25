@@ -216,7 +216,7 @@ export default function App() {
     }
   }
   const deleteAllLocalData = async () => {
-    if (!window.confirm('Apagar todos os plantios, fotos, cuidados, tarefas, diário e lançamentos financeiros deste aparelho? Essa ação não pode ser desfeita. Faça um backup antes, se quiser guardar seus dados.')) return
+    if (!window.confirm('Apagar todos os plantios, fotos, cuidados, tarefas, planejamentos de produção contínua, diário e lançamentos financeiros deste aparelho? Essa ação não pode ser desfeita. Faça um backup antes, se quiser guardar seus dados.')) return
     try {
       if (Capacitor.isNativePlatform()) {
         const pending = await LocalNotifications.getPending()
