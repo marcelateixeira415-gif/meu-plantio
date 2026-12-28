@@ -299,3 +299,97 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .production-form input,:root[data-theme="dark"] .production-form select,:root[data-theme="dark"] .production-form textarea{background:#142019;border-color:#405746;color:#e5eee6}
 :root[data-theme="dark"] .production-lot{border-color:#354b3b}
 @media(max-width:380px){.production-plan-head{flex-wrap:wrap}.production-status{margin-left:52px}.production-actions{display:grid;grid-template-columns:1fr}.production-actions button{width:100%}}
+
+
+/* Use real system insets, without the fixed 18px offset. Android's native
+   WebView margin handling protects older WebViews that report zero insets. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-height: 70px;
+}
+.app-shell {
+  min-height: 100dvh;
+  padding-top: var(--safe-top);
+  padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 70px);
+}
+.bottom-nav {
+  bottom: 0;
+  height: calc(var(--nav-height) + var(--safe-bottom));
+  padding: 6px 6px calc(6px + var(--safe-bottom));
+  overflow: visible;
+}
+.bottom-nav button { height: 56px; min-width: 0; }
+.fab { bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px); }
+.modal-backdrop {
+  z-index: 50;
+  padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+}
+.modal { max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); }
+.plant-detail-actions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.plant-detail-actions button { min-height: 48px; font-size: 12px; }
+
+/* Consistent dark palette for action buttons, controls and secondary text. */
+:root[data-theme="dark"] {
+  --dark-control: #2c4534;
+  --dark-border: #4a6852;
+  --dark-accent: #b4e4bd;
+  --dark-muted: #c2d1c5;
+}
+:root[data-theme="dark"] .detail-actions button,
+:root[data-theme="dark"] .icon-button,
+:root[data-theme="dark"] .plant-action,
+:root[data-theme="dark"] .plant-actions button,
+:root[data-theme="dark"] .mini-action,
+:root[data-theme="dark"] .production-actions .secondary-button,
+:root[data-theme="dark"] .secondary-button,
+:root[data-theme="dark"] .record-icon,
+:root[data-theme="dark"] .brand-icon,
+:root[data-theme="dark"] .green,
+:root[data-theme="dark"] .production-icon,
+:root[data-theme="dark"] .production-lot-number,
+:root[data-theme="dark"] .subheading span {
+  background:var(--dark-control); border-color:var(--dark-border); color:var(--dark-accent);
+}
+:root[data-theme="dark"] .blue { background:#29434c;color:#b9e1ee; }
+:root[data-theme="dark"] .plant-emoji,
+:root[data-theme="dark"] .library-plant-icon { background:#2c4534; }
+:root[data-theme="dark"] .tip-icon { background:#493e27; color:#f5d98b; }
+:root[data-theme="dark"] .eyebrow,
+:root[data-theme="dark"] .modal label,
+:root[data-theme="dark"] .library-filter,
+:root[data-theme="dark"] .library-results>b,
+:root[data-theme="dark"] .library-summary span,
+:root[data-theme="dark"] .stat-card small,
+:root[data-theme="dark"] .detail-note p,
+:root[data-theme="dark"] .record-row p,
+:root[data-theme="dark"] .tip p,
+:root[data-theme="dark"] .empty p,
+:root[data-theme="dark"] .coming span,
+:root[data-theme="dark"] .production-plan-title span,
+:root[data-theme="dark"] .production-meta,
+:root[data-theme="dark"] .production-lot-info span,
+:root[data-theme="dark"] .bottom-nav button { color:var(--dark-muted); }
+:root[data-theme="dark"] .back-button,
+:root[data-theme="dark"] .text-button,
+:root[data-theme="dark"] .bottom-nav button.active,
+:root[data-theme="dark"] .top-menu button svg:first-child,
+:root[data-theme="dark"] .library-summary strong,
+:root[data-theme="dark"] .lot-registered,
+:root[data-theme="dark"] a { color:var(--dark-accent); }
+:root[data-theme="dark"] .search input { color:#e5eee6; }
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color:#a7bbaa; }
+:root[data-theme="dark"] .task-check { background:#17231b; border-color:#779b81; }
+:root[data-theme="dark"] .task-check.done { background:#39764c; border-color:#85c695; color:white; }
+:root[data-theme="dark"] .task-row.overdue { background:#362b29; border-color:#80534d; }
+:root[data-theme="dark"] .danger-button,
+:root[data-theme="dark"] .production-actions .danger-button { background:#402b2a; border-color:#83544c; color:#ffc2b5; }
+:root[data-theme="dark"] .production-status.active,
+:root[data-theme="dark"] .library-status.done { background:#2c4534; color:var(--dark-accent)!important; }
+:root[data-theme="dark"] .production-status.paused,
+:root[data-theme="dark"] .library-status { background:#493e27; color:#f5d98b!important; }
+:root[data-theme="dark"] .care-grid div { background:#223329; border-color:#354b3b; color:var(--dark-accent); }
+:root[data-theme="dark"] .care-grid b { color:#e5eee6; }
+:root[data-theme="dark"] .care-grid span { color:var(--dark-muted); }
+:root[data-theme="dark"] .app-shell { border-color:#34483a; }

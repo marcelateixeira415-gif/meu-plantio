@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { daysText } from './plantHelpers.js'
 import { CalendarDays, Plus, Sprout, Pause, Play, Trash2, CheckCircle2 } from 'lucide-react'
 
 const todayISO = () => {
@@ -87,7 +88,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
         <label>Meta de produção por período<input type="number" min="0" step="0.1" value={form.targetQuantity} onChange={event=>setForm({...form,targetQuantity:event.target.value})} placeholder="Opcional"/></label>
         <label>Período da meta<select value={form.targetPeriod} onChange={event=>setForm({...form,targetPeriod:event.target.value})}><option value="semana">Por semana</option><option value="mês">Por mês</option></select></label>
       </div>
-      {Number(form.targetQuantity)>0 && Number(form.lotQuantity)>0 && <p className="muted">Com a quantidade informada, seriam necessários aproximadamente {Math.ceil(Number(form.targetQuantity)/Number(form.lotQuantity))} lotes colhidos por {form.targetPeriod} para alcançar a meta. É uma conta de referência baseada na produção estimada por lote.</p>}
+      {Number(form.targetQuantity)>0 && Number(form.lotQuantity)>0 && <p className="muted">Com a quantidade informada, seriam necessários aproximadamente {Math.ceil(Number(form.targetQuantity)/Number(form.lotQuantity))} {Math.ceil(Number(form.targetQuantity)/Number(form.lotQuantity))===1?'lote colhido':'lotes colhidos'} por {form.targetPeriod} para alcançar a meta. É uma conta de referência baseada na produção estimada por lote.</p>}
       <label>Observações (opcional)<textarea rows="2" value={form.notes} onChange={event=>setForm({...form,notes:event.target.value})} placeholder="Ex.: canteiro, variedade, época de maior procura..."/></label>
       <button className="primary-button full-button" type="submit"><CheckCircle2 size={18}/> Salvar planejamento</button>
     </form>}
@@ -100,7 +101,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
         return <article className="production-plan-card" key={plan.id}>
           <div className="production-plan-head">
             <div className="production-icon"><Sprout size={21}/></div>
-            <div className="production-plan-title"><b>{plan.cropName}</b><span>Um lote a cada {plan.intervalDays} dias · colheita estimada em {plan.harvestDays} dias</span></div>
+            <div className="production-plan-title"><b>{plan.cropName}</b><span>{Number(plan.intervalDays)===1?'Um lote por dia':'Um lote a cada '+daysText(plan.intervalDays)} · colheita estimada em {daysText(plan.harvestDays)}</span></div>
             <span className={'production-status '+(plan.active?'active':'paused')}>{plan.active?'Ativo':'Pausado'}</span>
           </div>
           {(plan.targetQuantity || plan.lotQuantity) && <div className="production-meta">
@@ -125,3 +126,4 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
     <p className="muted">Os intervalos são definidos por você. A biblioteca pode sugerir o ciclo de colheita quando houver essa informação, mas a época adequada e a produtividade variam conforme variedade, região, manejo e clima. O planejamento não garante disponibilidade contínua de colheita.</p>
   </section>
 }
+

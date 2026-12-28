@@ -1,0 +1,58 @@
+// Preserve manual activities and historical care records during cleanup.
+const harvestFallback = task => task.type === 'Colheita' &&
+  String(task.title || '').startsWith('Verificar previsão de colheita de ') &&
+  String(task.notes || '').startsWith('Previsão calculada com o prazo informado no cadastro do plantio.')
+
+export const isAutomaticHarvest = task => Boolean(task.generatedHarvest || harvestFallback(task))
+
+export function cleanAutomaticTasks(tasks, care = []) {
+  const linked = new Set(care.filter(record => record.taskId != null).map(record => record.taskId))
+  const chosen = new Map()
+  const removed = new Set()
+  let changed = false
+  const normalized = tasks.map(task => {
+    if (!task.generatedHarvest && harvestFallback(task)) {
+      changed = true
+      return { ...task, generatedHarvest:true }
+    }
+    return task
+  })
+  normalized.forEach((task, index) => {
+    const kind = task.dailyWatering ? 'daily' : task.generatedHarvest ? 'harvest' : null
+    if (!kind || task.plantId == null || !task.date) return
+    const key = JSON.stringify([String(task.plantId), kind, task.date])
+    if (!chosen.has(key)) { chosen.set(key, index); return }
+    const previousIndex = chosen.get(key)
+    const previous = normalized[previousIndex]
+    // Never remove a task referenced by a distinct care record.
+    if (linked.has(previous.id) && linked.has(task.id) && previous.id !== task.id) return
+    const priority = item => (linked.has(item.id) ? 2 : 0) + (item.done ? 1 : 0)
+    if (priority(task) > priority(previous)) {
+      removed.add(previousIndex)
+      chosen.set(key, index)
+    } else {
+      removed.add(index)
+    }
+  })
+  return removed.size ? normalized.filter((_,index) => !removed.has(index)) : changed ? normalized : tasks
+}
+
+export function nextRecordId(records, now = Date.now()) {
+  const ids = new Set(records.map(record => Number(record.id)))
+  let id = now
+  while (ids.has(id)) id++
+  return id
+}
+
+export function copyPlantForm(plant, empty) {
+  // Copy editable settings only, never identities, histories, photos or plan links.
+  const result = { ...empty }
+  for (const key of ['name','variety','location','wateringDays','harvestDays','notes','plantingMode']) {
+    if (plant[key] != null) result[key] = plant[key]
+  }
+  result.plantingMode ||= 'other'
+  return result
+}
+
+export const wateringIntervalText = value => Number(value || 2) === 1 ? 'Diariamente' : 'A cada ' + (value || 2) + ' dias'
+export const daysText = value => value + (Number(value) === 1 ? ' dia' : ' dias')

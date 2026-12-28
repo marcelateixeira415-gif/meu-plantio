@@ -8,7 +8,8 @@ import './style.css'
 if (Capacitor.isNativePlatform()) {
   StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
   StatusBar.setBackgroundColor({ color: '#fbfcf9' }).catch(() => {})
-  StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
+  StatusBar.setStyle({ style: Style.Light }).catch(() => {})
 }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>)
+

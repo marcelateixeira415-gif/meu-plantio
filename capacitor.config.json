@@ -6,8 +6,11 @@
   "plugins": {
     "StatusBar": {
       "overlaysWebView": false,
-      "style": "DARK",
+      "style": "LIGHT",
       "backgroundColor": "#fbfcf9"
     }
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
   }
 }
