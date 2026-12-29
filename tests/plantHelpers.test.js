@@ -73,3 +73,12 @@ test('duplicate of a planned lot preserves the confirmed duration but removes ge
   assert.equal(edited.variety,'Verdão')
   assert.equal(edited.notes,'Canteiro 2')
 })
+
+test('duplicate copies propagation settings without copying the original sowing date',()=>{
+  const original={name:'Mandioca',propagationMethod:'maniva',plantingMode:'direct',plantedAt:'2026-02-01',sowingDate:'2026-02-01',phase:'growth'}
+  const form=copyPlantForm(original,{propagationMethod:'unknown',plantedAt:'2026-12-29',sowingDate:'',phase:'unknown'})
+  assert.equal(form.propagationMethod,'maniva')
+  assert.equal(form.plantedAt,'2026-12-29')
+  assert.equal(form.sowingDate,'')
+  assert.equal(form.phase,'unknown')
+})

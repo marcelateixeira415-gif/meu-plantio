@@ -5,10 +5,28 @@ export const phases = [
   ['growth','Desenvolvimento'], ['flowering','Floração'], ['fruiting','Frutificação'],
   ['harvesting','Colheita'], ['betweenHarvests','Entre safras / descanso'], ['finished','Finalizado']
 ]
-export const phaseOf = plant => plant.status === 'Finalizado' ? 'finished' :
-  plant.phase || (plant.lastHarvest ? 'harvesting' : plant.plantingMode === 'seedling' ? 'growth' : 'unknown')
+export const propagationMethods = [
+  ['unknown','Não informado'], ['seed','Semente'], ['seedling','Muda pronta (origem desconhecida)'],
+  ['cutting','Estaca / estaquia'], ['graft','Enxertia'], ['maniva','Maniva'], ['division','Divisão de touceira'],
+  ['bulb','Bulbo'], ['tuber','Tubérculo'], ['rhizome','Rizoma'], ['layering','Alporquia / mergulhia'], ['other','Outro método']
+]
+export function propagationOf(plant) {
+  if (plant.propagationMethod != null) return propagationMethods.some(([key])=>key===plant.propagationMethod) ? plant.propagationMethod : 'unknown'
+  // Before this field existed, direct meant sowing explicitly. A recorded original
+  // sowing date also confirms historical seed origin; nursery alone does not.
+  return plant.plantingMode==='direct'||plant.sowingDate ? 'seed' : 'unknown'
+}
+export const propagationLabel = plant => propagationMethods.find(([key])=>key===propagationOf(plant))?.[1] || 'Não informado'
+export const isSeedStage = plant => propagationOf(plant)==='seed' && ['direct','nursery'].includes(plant.plantingMode)
+export const defaultPhase = (mode,method='unknown') => mode==='seedling'||method==='seedling'&&mode ? 'seedling' :
+  ['direct','nursery'].includes(mode)&&method==='seed' ? 'seed' :
+  ['direct','other'].includes(mode)&&method!=='unknown' ? 'growth' : 'unknown'
+export const phaseOf = plant => {
+  if (plant.status==='Finalizado') return 'finished'
+  const phase=plant.phase || (plant.lastHarvest?'harvesting':plant.plantingMode==='seedling'?'growth':'unknown')
+  return phase==='seed'&&!isSeedStage(plant) ? defaultPhase(plant.plantingMode,propagationOf(plant)) : phase
+}
 export const phaseLabel = plant => phases.find(([key])=>key===phaseOf(plant))?.[1] || 'Não informada'
-export const defaultPhase = mode => mode === 'direct' || mode === 'nursery' ? 'seed' : mode === 'seedling' ? 'seedling' : mode ? 'growth' : 'unknown'
 const normalizeName = value => String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')
 export const findGuide = (guides, plant) => {
   const name=normalizeName(plant.name)
@@ -70,7 +88,7 @@ export const harvestAnchors = [['sowing','Semeadura'],['transplant','Transplanti
 export const harvestAnchorLabel = anchor => harvestAnchors.find(([key])=>key===anchor)?.[1] || (anchor==='registered'?'Data cadastrada (regra anterior)':'Não informado')
 export function resolveHarvestAnchorDate(plant,anchor) {
   if (anchor==='registered') return plant.plantedAt || null // legacy estimates only
-  if (anchor==='sowing') return plant.plantingMode==='direct' ? plant.plantedAt||null : plant.sowingDate||null
+  if (anchor==='sowing') return propagationOf(plant)==='seed' ? (plant.plantingMode==='direct' ? plant.plantedAt||null : plant.sowingDate||null) : null
   if (anchor==='transplant') return plant.plantingMode==='seedling' ? plant.plantedAt||null : null
   if (anchor==='planting') return ['direct','seedling','other'].includes(plant.plantingMode) ? plant.plantedAt||null : null
   return null
@@ -115,6 +133,12 @@ export function nextHarvestForecast(plant,guide) {
   if (!isPerennial(plant,guide)||!hasProduced(plant,guide)||phaseOf(plant)==='finished') return null
   return addDuration(latestHarvestDate(plant,guide),plant.recurringHarvestAmount,plant.recurringHarvestUnit||'months')
 }
+export function germinationForecast(plant,guide) {
+  if (!isSeedStage(plant)||phaseOf(plant)!=='seed'||hasProduced(plant,guide)) return null
+  const days=dayRange(guide?.germination,true)
+  const sowed=resolveHarvestAnchorDate(plant,'sowing')
+  return days&&sowed ? datePlus(sowed,days) : null
+}
 const oldGermination = t => t.type==='Observação' && String(t.title).startsWith('Verificar germinação de ') && String(t.notes).startsWith('Referência da biblioteca:')
 const oldTransplant = t => t.type==='Observação' && String(t.title).startsWith('Verificar se a muda está pronta para transplantio: ') && String(t.notes).startsWith('Referência da biblioteca:')
 export const taskKind = t => t.dailyWatering ? 'watering' : isAutomaticHarvest(t) ? 'harvest' :
@@ -132,7 +156,7 @@ export function reconcileCultivationTasks(data, guides, today) {
     if (!p || !kind || t.done || linked.has(t.id)) return true
     const phase=phaseOf(p)
     if (phase==='finished') return false
-    if (kind==='germination') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seed' && ['direct','nursery'].includes(p.plantingMode))
+    if (kind==='germination') return germinationForecast(p,guideFor(p))===t.date
     if (kind==='transplant') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery')
     if (kind==='harvest') {
       const guide=guideFor(p)
@@ -163,10 +187,9 @@ export function reconcileCultivationTasks(data, guides, today) {
     const guide=guideFor(p)
     if ((!p.plantedAt || p.plantedAt<=today) && !has(p,'watering',t=>t.date===today))
       add(p,'watering',today,'Verificar necessidade de rega de '+p.name,'Rega','Lembrete diário. Verifique a umidade do solo antes de regar.')
-    if (!hasProduced(p,guide) && phase==='seed' && ['direct','nursery'].includes(p.plantingMode) && !has(p,'germination')) {
-      const days=dayRange(guide?.germination,true)
-      if (days) add(p,'germination',datePlus(p.sowingDate||p.plantedAt,days),'Verificar germinação de '+p.name,'Observação','Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.')
-    }
+    const germination=germinationForecast(p,guide)
+    if (germination && !has(p,'germination'))
+      add(p,'germination',germination,'Verificar germinação de '+p.name,'Observação','Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.')
     if (!hasProduced(p,guide) && phase==='seedling' && p.plantingMode==='nursery' && !has(p,'transplant'))
       add(p,'transplant',p.phaseSince||today,'Avaliar se a muda está pronta para o transplantio: '+p.name,'Observação','Observe o desenvolvimento da muda antes de transplantar. Atualize a fase e a data quando fizer o transplantio.')
     if (!hasProduced(p,guide) && !has(p,'harvest',t=>t.harvestStage!=='next')) {

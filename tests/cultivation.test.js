@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reconcileCultivationTasks, phaseOf, taskKind, harvestForecast, resolveHarvestAnchorDate, harvestForecastAnchor, totalsByUnit, applyCareRecord, deleteCareRecord, recordDescription } from '../src/cultivation.js'
+import { reconcileCultivationTasks, phaseOf, propagationOf, defaultPhase, germinationForecast, taskKind, harvestForecast, resolveHarvestAnchorDate, harvestForecastAnchor, totalsByUnit, applyCareRecord, deleteCareRecord, recordDescription } from '../src/cultivation.js'
 
 const today='2026-12-28'
 const guide={name:'Tomate',germination:'6–8',harvest:'75–120 dias',harvestAnchor:'Não confirmado'}
@@ -134,4 +134,50 @@ test('registered production lots can use sowing anchor and clearing input restor
   const lot={...plant,plantingMode:'direct',productionPlanId:23,harvestAnchor:'sowing'}
   assert.equal(harvestForecast(lot,guide),'2027-03-18')
   assert.equal(harvestForecast({...lot,harvestDays:'',harvestDaysSource:'auto'},{...guide,harvestAnchor:'Semeadura'}),'2027-03-13')
+})
+
+test('propagation is independent of planting mode and only confirmed seed origin permits germination',()=>{
+  const direct={...plant,plantingMode:'direct',phase:'seed',propagationMethod:'seed'}
+  assert.equal(germinationForecast(direct,guide),'2027-01-03')
+  for(const method of ['unknown','seedling','cutting','graft','maniva','division','bulb','tuber','rhizome','layering','other']){
+    const vegetative={...direct,propagationMethod:method}
+    assert.equal(germinationForecast(vegetative,guide),null,method)
+    assert.equal(resolveHarvestAnchorDate(vegetative,'sowing'),null,method)
+    assert.notEqual(phaseOf(vegetative),'seed',method)
+    assert.equal(resolveHarvestAnchorDate(vegetative,'planting'),today,method)
+  }
+  assert.equal(germinationForecast({...direct,plantingMode:'seedling'},guide),null)
+  assert.equal(defaultPhase('nursery','seed'),'seed')
+  assert.equal(defaultPhase('nursery','cutting'),'unknown')
+  assert.equal(defaultPhase('seedling','graft'),'seedling')
+})
+test('legacy direct sowing is recognized; ambiguous nursery records are not assumed to be seeds',()=>{
+  assert.equal(propagationOf({plantingMode:'direct'}),'seed')
+  assert.equal(propagationOf({plantingMode:'nursery'}),'unknown')
+  assert.equal(propagationOf({plantingMode:'nursery',sowingDate:'2026-11-25'}),'seed')
+  assert.equal(propagationOf({plantingMode:'direct',propagationMethod:'unknown'}),'unknown')
+  const nursery={...plant,plantingMode:'nursery',phase:'seed',propagationMethod:'seed'}
+  assert.equal(germinationForecast({...nursery,sowingDate:''},guide),null)
+  assert.equal(germinationForecast(nursery,guide),'2026-12-01')
+})
+test('changing propagation cancels incorrect pending germination and preserves historical and manual tasks',()=>{
+  const p={...plant,plantingMode:'direct',phase:'seed',propagationMethod:'seed'}
+  const tasks=reconcileCultivationTasks(data(p),[guide],today)
+  assert.equal(tasks.filter(t=>taskKind(t)==='germination').length,1)
+  const completed={...oldGerm,id:8881,done:true}
+  const manual={...oldGerm,id:8882,notes:'Minha observação pessoal'}
+  const linked={...oldGerm,id:8883}
+  const changed=reconcileCultivationTasks(data({...p,propagationMethod:'graft'},[...tasks,completed,manual,linked],[{taskId:8883}]),[guide],today)
+  assert.ok(changed.includes(completed))
+  assert.ok(changed.includes(manual))
+  assert.ok(changed.includes(linked))
+  assert.equal(changed.some(t=>taskKind(t)==='germination'&&!t.done&&t.id!==8883),false)
+})
+test('updating a confirmed sowing date recalculates pending germination',()=>{
+  const p={...plant,plantingMode:'nursery',phase:'seed',propagationMethod:'seed',sowingDate:'2026-12-20'}
+  const tasks=reconcileCultivationTasks(data(p),[guide],today)
+  assert.equal(tasks.find(t=>taskKind(t)==='germination').date,'2026-12-26')
+  const changed=reconcileCultivationTasks(data({...p,sowingDate:'2026-12-24'},tasks),[guide],today)
+  assert.deepEqual(changed.filter(t=>taskKind(t)==='germination').map(t=>t.date),['2026-12-30'])
+  assert.equal(reconcileCultivationTasks(data({...p,sowingDate:'2026-12-24'},changed),[guide],today),changed)
 })
