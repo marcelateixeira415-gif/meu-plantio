@@ -3,21 +3,52 @@ import { cleanAutomaticTasks, isAutomaticHarvest, nextRecordId } from './plantHe
 export const phases = [
   ['unknown','Não informada'], ['seed','Semeadura / germinação'], ['seedling','Muda'],
   ['growth','Desenvolvimento'], ['flowering','Floração'], ['fruiting','Frutificação'],
-  ['harvesting','Colheita'], ['finished','Finalizado']
+  ['harvesting','Colheita'], ['betweenHarvests','Entre safras / descanso'], ['finished','Finalizado']
 ]
 export const phaseOf = plant => plant.status === 'Finalizado' ? 'finished' :
   plant.phase || (plant.lastHarvest ? 'harvesting' : plant.plantingMode === 'seedling' ? 'growth' : 'unknown')
 export const phaseLabel = plant => phases.find(([key])=>key===phaseOf(plant))?.[1] || 'Não informada'
 export const defaultPhase = mode => mode === 'direct' || mode === 'nursery' ? 'seed' : mode === 'seedling' ? 'seedling' : mode ? 'growth' : 'unknown'
+const normalizeName = value => String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')
 export const findGuide = (guides, plant) => {
-  const norm = s => String(s||'').trim().toLocaleLowerCase('pt-BR')
-  return guides.find(guide=>norm(guide.name)===norm(plant.name))
+  const name=normalizeName(plant.name)
+  return guides.find(guide=>normalizeName(guide.name)===name) || (/^cafe (conilon|robusta|arabica)$/.test(name)?guides.find(guide=>normalizeName(guide.name)==='cafe'):undefined)
 }
+
+// Suggestions only, based on familiar commercial cultivation systems. Mixed
+// systems or unknown crops are left for the grower to classify explicitly.
+const perennialNames = new Set('cafe|cafe conilon|cafe robusta|cafe arabica|cafeeiro|cacau|cacaueiro|manga|mangueira|goiaba|goiabeira|acerola|limao|limoeiro|laranja|laranjeira|tangerina|coco|coqueiro|caju|cajueiro|jabuticaba|pitanga|graviola|ata|jaca|tamarindo|roma|amora|uva|caja|bacuri|cupuacu|acai|pitaya|figo|carambola|abacate|abacateiro|banana|bananeira|pimenta-do-reino|louro|alecrim|hortela|oregano|tomilho|capim-santo|babosa|ora-pro-nobis|macauba|urucum|cana-de-acucar|capim-elefante|capim-braquiaria|palma-forrageira'.split('|'))
+const cycleNames = new Set('alface|acelga|almeirao|rucula|repolho|couve-flor|brocolis|tomate|pimentao|berinjela|jilo|quiabo|pepino|abobrinha|abobora|abobora-moranga|abobora-japonesa|maxixe|melancia|melao|milho-verde|feijao-vagem|cenoura|beterraba|rabanete|nabo|cebola|alho|batata|batata-doce|mandioca|mandioca-brava|mandioquinha|inhame|cara|gengibre|curcuma|coentro|salsa|abacaxi|algodao|fumo'.split('|'))
+export const cycleOf = (plant,guide) => {
+  if (['perennial','cycle','unknown'].includes(plant.cycleType)) return plant.cycleType
+  const name=normalizeName(plant.name)
+  if (perennialNames.has(name)) return 'perennial'
+  if (cycleNames.has(name) || guide?.group==='Grãos') return 'cycle'
+  return 'unknown'
+}
+export const cycleLabels = {perennial:'Perene / produção recorrente',cycle:'Ciclo de cultivo definido',unknown:'Ciclo não informado'}
+export const durationUnits = [['days','Dias'],['months','Meses'],['years','Anos']]
+const isPerennial = (plant,guide) => cycleOf(plant,guide)==='perennial'
 const datePlus = (value, days) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '') || !Number.isFinite(days)) return null
   const d = new Date(value+'T12:00:00')
   if (!Number.isFinite(d.getTime())) return null
   d.setDate(d.getDate()+days)
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+export function addDuration(date,amount,unit='days') {
+  const n=Number(amount)
+  if (!Number.isInteger(n)||n<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date||'')) return null
+  if (unit==='days') return datePlus(date,n)
+  if (unit!=='months'&&unit!=='years') return null
+  const d=new Date(date+'T12:00:00')
+  if (!Number.isFinite(d.getTime())) return null
+  const day=d.getDate()
+  d.setDate(1)
+  d.setMonth(d.getMonth()+n*(unit==='years'?12:1))
+  const end=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()
+  d.setDate(Math.min(day,end))
+  if (!Number.isFinite(d.getTime())||d.getFullYear()>9999) return null
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
 const positive = value => Number.isFinite(Number(value)) && Number(value)>0
@@ -27,22 +58,37 @@ const dayRange = (text, bare = false) => {
     /^(\d+)\s*(?:[–—-]\s*\d+|a\s+\d+)?\s*dias?\b/i)
   return match && positive(match[1]) ? Number(match[1]) : null
 }
+// Only an unambiguous leading range with a confirmed unit and anchor
+// may supply an automatic date. Do not turn a fruit's age into a tree's age.
+export function guideDuration(guide) {
+  const match=String(guide?.harvest||'').trim().match(/^(\d+)\s*(?:[–—-]\s*\d+|a\s+\d+)?\s*(dias?|meses|mês|anos?)\b/i)
+  if (!match || !positive(match[1])) return null
+  const unit=/^dia/i.test(match[2])?'days':/^an/i.test(match[2])?'years':'months'
+  return {amount:Number(match[1]),unit}
+}
 export function harvestForecast(plant, guide) {
-  // An explicit user estimate is measured from the date of planting.
-  if (plant.harvestDaysSource === 'manual' || plant.productionPlanId != null)
-    return positive(plant.harvestDays) ? datePlus(plant.plantedAt,Number(plant.harvestDays)) : null
-  const anchor = String(guide?.harvestAnchor||'').trim().toLocaleLowerCase('pt-BR')
-  const days = dayRange(guide?.harvest)
-  const sowed = plant.plantingMode==='seedling' ? plant.sowingDate :
-    ['direct','nursery'].includes(plant.plantingMode) ? (plant.sowingDate||plant.plantedAt) : ''
-  const base = anchor==='semeadura' ? sowed : anchor==='transplantio' ?
-    (plant.plantingMode==='seedling' ? plant.plantedAt : '') :
-    anchor==='plantio' && plant.plantingMode!=='nursery' ? plant.plantedAt : ''
-  if (days && base) return datePlus(base,days)
-  // Older versions prefilled 90 days. Do not treat that default as a
-  // confirmed interval for a crop whose reference is in months or years.
-  if (plant.harvestDaysSource == null && Number(plant.harvestDays)===90 && /\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'')) return null
-  return positive(plant.harvestDays) ? datePlus(plant.plantedAt,Number(plant.harvestDays)) : null
+  if (plant.harvestDaysSource==='manual' || plant.productionPlanId!=null)
+    return addDuration(plant.plantedAt,plant.harvestDays,plant.harvestDurationUnit||'days')
+  const anchor=normalizeName(guide?.harvestAnchor)
+  const duration=guideDuration(guide)
+  const sowed=plant.plantingMode==='seedling'?plant.sowingDate:
+    ['direct','nursery'].includes(plant.plantingMode)?(plant.sowingDate||plant.plantedAt):''
+  const base=anchor==='semeadura'?sowed:
+    ['transplantio','plantio da muda','plantio das mudas'].includes(anchor)?
+      (plant.plantingMode==='seedling'?plant.plantedAt:''):
+    anchor==='plantio'&&plant.plantingMode!=='nursery'?plant.plantedAt:''
+  if (duration&&base) return addDuration(base,duration.amount,duration.unit)
+  // The old 90-day default, or an unmarked older estimate on a perennial,
+  // needs confirmation rather than silently scheduling an implausible date.
+  if (isPerennial(plant,guide) && plant.harvestDaysSource==null) return null
+  if (plant.harvestDaysSource==null&&Number(plant.harvestDays)===90&&/\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'')) return null
+  return positive(plant.harvestDays)?addDuration(plant.plantedAt,plant.harvestDays,plant.harvestDurationUnit||'days'):null
+}
+export const hasProduced = (plant,guide) => Boolean(plant.lastHarvest || (isPerennial(plant,guide)&&(plant.alreadyProducing||phaseOf(plant)==='betweenHarvests')))
+export const latestHarvestDate = (plant,guide) => [plant.lastHarvest,isPerennial(plant,guide)&&plant.alreadyProducing?plant.previousHarvestDate:null].filter(Boolean).sort().at(-1)||null
+export function nextHarvestForecast(plant,guide) {
+  if (!isPerennial(plant,guide)||!hasProduced(plant,guide)||phaseOf(plant)==='finished') return null
+  return addDuration(latestHarvestDate(plant,guide),plant.recurringHarvestAmount,plant.recurringHarvestUnit||'months')
 }
 const oldGermination = t => t.type==='Observação' && String(t.title).startsWith('Verificar germinação de ') && String(t.notes).startsWith('Referência da biblioteca:')
 const oldTransplant = t => t.type==='Observação' && String(t.title).startsWith('Verificar se a muda está pronta para transplantio: ') && String(t.notes).startsWith('Referência da biblioteca:')
@@ -61,24 +107,30 @@ export function reconcileCultivationTasks(data, guides, today) {
     if (!p || !kind || t.done || linked.has(t.id)) return true
     const phase=phaseOf(p)
     if (phase==='finished') return false
-    if (kind==='germination') return (phase==='unknown' && p.plantingMode!=='seedling') || phase==='seed' && ['direct','nursery'].includes(p.plantingMode)
-    if (kind==='transplant') return (phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery'
+    if (kind==='germination') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seed' && ['direct','nursery'].includes(p.plantingMode))
+    if (kind==='transplant') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery')
     if (kind==='harvest') {
-      if (p.lastHarvest) return false
       const guide=guideFor(p)
+      if (t.harvestStage==='next') {
+        return isPerennial(p,guide)&&hasProduced(p,guide)&&t.harvestAnchorDate===latestHarvestDate(p,guide)&&t.date===nextHarvestForecast(p,guide)
+      }
+      if (hasProduced(p,guide)) return false
+      if (isPerennial(p,guide)) {
+        const forecast=phase==='harvesting'?p.phaseSince||today:harvestForecast(p,guide)
+        return t.harvestStage==='first' && t.date===forecast
+      }
       if (p.harvestDaysSource==null && Number(p.harvestDays)===90 && /\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'') && p.productionPlanId==null) return false
       const forecast=phase==='harvesting' ? p.phaseSince||today : harvestForecast(p,guide)
-      // If explicitly changed, replace the outdated pending estimate.
       if (p.harvestDaysSource!=null || phase==='harvesting') return forecast===t.date
     }
     return true
   })
   const added=[]
   const has = (p,kind,match=()=>true) => [...tasks,...added].some(t=>String(t.plantId)===String(p.id)&&taskKind(t)===kind&&match(t))
-  const add = (p,kind,date,title,type,notes) => {
+  const add = (p,kind,date,title,type,notes,extra={}) => {
     if (!date) return
     added.push({id:nextRecordId([...tasks,...added]),plantId:p.id,title,type,date,notes,done:false,
-      ...(kind==='watering'?{dailyWatering:true}:kind==='harvest'?{generatedHarvest:true}:{phaseTask:kind})})
+      ...(kind==='watering'?{dailyWatering:true}:kind==='harvest'?{generatedHarvest:true}:{phaseTask:kind}), ...extra})
   }
   for (const p of data.plants) {
     const phase=phaseOf(p)
@@ -86,15 +138,21 @@ export function reconcileCultivationTasks(data, guides, today) {
     const guide=guideFor(p)
     if ((!p.plantedAt || p.plantedAt<=today) && !has(p,'watering',t=>t.date===today))
       add(p,'watering',today,'Verificar necessidade de rega de '+p.name,'Rega','Lembrete diário. Verifique a umidade do solo antes de regar.')
-    if (phase==='seed' && ['direct','nursery'].includes(p.plantingMode) && !has(p,'germination')) {
+    if (!hasProduced(p,guide) && phase==='seed' && ['direct','nursery'].includes(p.plantingMode) && !has(p,'germination')) {
       const days=dayRange(guide?.germination,true)
       if (days) add(p,'germination',datePlus(p.sowingDate||p.plantedAt,days),'Verificar germinação de '+p.name,'Observação','Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.')
     }
-    if (phase==='seedling' && p.plantingMode==='nursery' && !has(p,'transplant'))
+    if (!hasProduced(p,guide) && phase==='seedling' && p.plantingMode==='nursery' && !has(p,'transplant'))
       add(p,'transplant',p.phaseSince||today,'Avaliar se a muda está pronta para o transplantio: '+p.name,'Observação','Observe o desenvolvimento da muda antes de transplantar. Atualize a fase e a data quando fizer o transplantio.')
-    if (!p.lastHarvest && !has(p,'harvest')) {
+    if (!hasProduced(p,guide) && !has(p,'harvest',t=>t.harvestStage!=='next')) {
       const date=phase==='harvesting' ? p.phaseSince||today : harvestForecast(p,guide)
-      add(p,'harvest',date,'Verificar previsão de colheita de '+p.name,'Colheita','Confira o ponto de colheita pelo desenvolvimento real do cultivo. A data é uma estimativa.')
+      const perennial=isPerennial(p,guide)
+      add(p,'harvest',date,perennial?'Verificar primeira colheita de '+p.name:'Verificar previsão de colheita de '+p.name,'Colheita','Confira o ponto de colheita pelo desenvolvimento real do cultivo. A data é uma estimativa.',{harvestStage:'first'})
+    }
+    if (hasProduced(p,guide) && isPerennial(p,guide)) {
+      const date=nextHarvestForecast(p,guide), anchor=latestHarvestDate(p,guide)
+      if (date && !has(p,'harvest',t=>t.harvestStage==='next' && t.harvestAnchorDate===anchor && t.date===date))
+        add(p,'harvest',date,'Acompanhar próxima colheita de '+p.name,'Colheita','Estimativa calculada a partir da última colheita e do intervalo informado. Ajuste conforme a safra e as condições do cultivo.',{harvestStage:'next',harvestAnchorDate:anchor})
     }
   }
   return added.length || tasks.length!==cleaned.length || cleaned!==original ? [...added,...tasks] : original

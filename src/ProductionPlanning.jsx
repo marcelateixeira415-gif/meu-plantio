@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { guideDuration } from './cultivation.js'
 import { daysText } from './plantHelpers.js'
 import { CalendarDays, Plus, Sprout, Pause, Play, Trash2, CheckCircle2 } from 'lucide-react'
 
@@ -12,10 +13,6 @@ const plusDays = (date, days) => {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
 const formatDate = value => value ? new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(value+'T12:00:00')) : '—'
-const firstNumber = value => {
-  const match = String(value || '').match(/\\d+/)
-  return match ? Number(match[0]) : ''
-}
 const emptyForm = () => ({ cropName:'', intervalDays:'15', startDate:todayISO(), harvestDays:'', lotQuantity:'', unit:'maços', targetQuantity:'', targetPeriod:'semana', notes:'' })
 
 export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate, onRegisterLot }) {
@@ -27,7 +24,9 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
 
   const handleCropInput = name => {
     const guide = crops.find(item => item.name.toLocaleLowerCase('pt-BR') === name.trim().toLocaleLowerCase('pt-BR'))
-    setForm(prev => ({ ...prev, cropName:name, harvestDays:guide ? String(firstNumber(guide.harvest) || prev.harvestDays || '') : prev.harvestDays }))
+    const duration=guideDuration(guide)
+    const confirmed=['plantio','semeadura'].includes(String(guide?.harvestAnchor||'').toLocaleLowerCase('pt-BR').trim())
+    setForm(prev => ({ ...prev, cropName:name, harvestDays:confirmed && duration?.unit==='days' ? String(duration.amount) : '' }))
     setSearch(name)
   }
   const save = event => {
@@ -77,7 +76,7 @@ export default function ProductionPlanning({ plans, cropGuides, onSave, onUpdate
       </label>
       <div className="form-two">
         <label>Intervalo entre plantios (dias)<input type="number" min="1" max="365" value={form.intervalDays} onChange={event=>setForm({...form,intervalDays:event.target.value})} required/></label>
-        <label>Tempo estimado até colher (dias)<input type="number" min="1" max="1500" value={form.harvestDays} onChange={event=>setForm({...form,harvestDays:event.target.value})} required/></label>
+        <label>Tempo estimado até colher (dias)<input type="number" min="1" max="36500" value={form.harvestDays} onChange={event=>setForm({...form,harvestDays:event.target.value})} required/></label>
       </div>
       <label>Data do primeiro plantio<input type="date" value={form.startDate} onChange={event=>setForm({...form,startDate:event.target.value})} required/></label>
       <div className="form-two">

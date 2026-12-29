@@ -20,7 +20,7 @@ export function cleanAutomaticTasks(tasks, care = []) {
   normalized.forEach((task, index) => {
     const kind = task.dailyWatering ? 'daily' : task.generatedHarvest ? 'harvest' : null
     if (!kind || task.plantId == null || !task.date) return
-    const key = JSON.stringify([String(task.plantId), kind, task.date])
+    const key = JSON.stringify([String(task.plantId), kind, task.date, kind==='harvest'&&task.harvestStage==='next'?['next',task.harvestAnchorDate]:''])
     if (!chosen.has(key)) { chosen.set(key, index); return }
     const previousIndex = chosen.get(key)
     const previous = normalized[previousIndex]
@@ -47,7 +47,7 @@ export function nextRecordId(records, now = Date.now()) {
 export function copyPlantForm(plant, empty) {
   // Copy editable settings only, never identities, histories, photos or plan links.
   const result = { ...empty }
-  for (const key of ['name','variety','location','wateringDays','harvestDays','notes','plantingMode']) {
+  for (const key of ['name','variety','location','wateringDays','harvestDays','notes','plantingMode','cycleType','harvestDurationUnit','recurringHarvestAmount','recurringHarvestUnit']) {
     if (plant[key] != null) result[key] = plant[key]
   }
   result.plantingMode ||= 'other'

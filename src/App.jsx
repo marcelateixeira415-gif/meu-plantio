@@ -9,7 +9,7 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import ProductionPlanning from './ProductionPlanning.jsx'
 import { cleanAutomaticTasks, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
-import { phases, phaseOf, phaseLabel, defaultPhase, findGuide, harvestForecast, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord } from './cultivation.js'
+import { phases, phaseOf, phaseLabel, defaultPhase, findGuide, harvestForecast, nextHarvestForecast, hasProduced, latestHarvestDate, cycleOf, cycleLabels, durationUnits, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord } from './cultivation.js'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 const bibliotecaCultivos = cultivos.map(item => {
@@ -68,7 +68,7 @@ function compressPlantPhoto(file) {
     image.src = objectUrl
   })
 }
-const emptyPlant = () => ({ name:'', variety:'', plantingMode:'', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', phase:'unknown', notes:'', photo:'' })
+const emptyPlant = () => ({ name:'', variety:'', plantingMode:'', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', harvestDurationUnit:'days', cycleType:'auto', recurringHarvestAmount:'', recurringHarvestUnit:'months', alreadyProducing:false, previousHarvestDate:'', phase:'unknown', notes:'', photo:'' })
 export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
@@ -258,18 +258,28 @@ export default function App() {
   }
 
   const openNewPlant = () => { setDuplicating(false); setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
-  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm({...copyPlantForm(plant, emptyPlant()),phase:defaultPhase(plant.plantingMode),harvestDaysSource:plant.harvestDaysSource}); setModal('plant') }
-  const openEditPlant = (plant) => { setDuplicating(false); setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant, plantingMode:plant.plantingMode || 'other', phase:phaseOf(plant), harvestDaysSource:plant.harvestDaysSource }); setModal('plant') }
+  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm({...copyPlantForm(plant, emptyPlant()),phase:defaultPhase(plant.plantingMode),harvestDays:cycleOf(plant,findGuide(cropGuides,plant))==='perennial'&&plant.harvestDaysSource==null?'':plant.harvestDays??'',harvestDaysSource:plant.harvestDaysSource}); setModal('plant') }
+  const openEditPlant = plant => {
+    setDuplicating(false); setEditingId(plant.id)
+    const perennial=cycleOf(plant,findGuide(cropGuides,plant))==='perennial'
+    const legacyUnconfirmed=perennial&&plant.harvestDaysSource==null&&plant.productionPlanId==null
+    setPlantForm({...emptyPlant(),...plant,plantingMode:plant.plantingMode||'other',phase:phaseOf(plant),
+      harvestDays:legacyUnconfirmed?'':plant.harvestDays??'',harvestDaysSource:legacyUnconfirmed?'auto':plant.harvestDaysSource})
+    setModal('plant')
+  }
   const savePlant = e => {
     e.preventDefault()
     if (!plantForm.name.trim()) return
     if (plantForm.plantingMode==='seedling' && plantForm.sowingDate && plantForm.sowingDate>plantForm.plantedAt) {
       window.alert('A data da semeadura não pode ser posterior ao transplantio.'); return
     }
+    if (plantForm.alreadyProducing && plantForm.previousHarvestDate && (plantForm.previousHarvestDate>todayISO()||plantForm.previousHarvestDate<plantForm.plantedAt)) { window.alert('Informe uma data de colheita entre o plantio e hoje.'); return }
     setData(prev=>{
       const current=prev.plants.find(p=>p.id===editingId)
-      const status=plantForm.phase==='finished'?'Finalizado':'Ativo'
-      const patch={...plantForm,name:plantForm.name.trim(),status,phaseSince:current && phaseOf(current)===plantForm.phase ? current.phaseSince||todayISO() : todayISO()}
+      const type=cycleOf(plantForm,findGuide(cropGuides,plantForm))
+      const phase=type!=='perennial'&&plantForm.phase==='betweenHarvests'?'growth':plantForm.phase
+      const status=phase==='finished'?'Finalizado':'Ativo'
+      const patch={...plantForm,name:plantForm.name.trim(),status,phase,phaseSince:current && phaseOf(current)===phase ? current.phaseSince||todayISO() : todayISO(),...(type!=='perennial'?{alreadyProducing:false,previousHarvestDate:''}:{})}
       const plant=current?{...current,...patch}:{...patch,id:nextRecordId(prev.plants),createdAt:todayISO()}
       return {...prev,plants:current?prev.plants.map(p=>p.id===current.id?plant:p):[plant,...prev.plants]}
     })
@@ -366,6 +376,10 @@ export default function App() {
     window.alert('Lote registrado em Meus plantios. A previsão de colheita foi adicionada ao calendário.')
   }
 
+  const formGuide=findGuide(cropGuides,plantForm)
+  const formCycle=cycleOf(plantForm,formGuide)
+  const suggestedCycle=cycleOf({...plantForm,cycleType:'auto'},formGuide)
+
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Sprout size={22}/></div><div><strong>Meu Plantio</strong><span>Seu cultivo, bem cuidado.</span></div></div>
@@ -427,18 +441,29 @@ export default function App() {
       {duplicating && <p className="muted">Revise as informações e a data do novo plantio. O histórico e os registros do original não serão copiados.</p>}
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
       <label>Variedade<input placeholder="Ex.: Cereja" value={plantForm.variety} onChange={e=>setPlantForm({...plantForm,variety:e.target.value})}/></label>
+      <label>Tipo de cultivo<select value={plantForm.cycleType||'auto'} onChange={e=>{const cycleType=e.target.value;const next=cycleOf({...plantForm,cycleType},formGuide);setPlantForm({...plantForm,cycleType,phase:next!=='perennial'&&plantForm.phase==='betweenHarvests'?'growth':plantForm.phase,...(next==='perennial'&&plantForm.harvestDaysSource==null?{harvestDays:'',harvestDaysSource:'auto'}:{})})}}>
+        <option value="auto">Automático — {cycleLabels[suggestedCycle]}</option><option value="cycle">Ciclo definido (replantio ao fim do ciclo)</option><option value="perennial">Perene / produção por várias safras</option><option value="unknown">Não sei / não informado</option>
+      </select><small>{formCycle==='perennial'?'O cultivo permanece ativo após a colheita. Informe separadamente a primeira produção e o intervalo entre as próximas.':'A sugestão é editável e depende da forma como você cultiva a planta.'}</small></label>
       <label>Como você plantou?
         <select required value={plantForm.plantingMode || ''} onChange={e=>setPlantForm({...plantForm,plantingMode:e.target.value,phase:defaultPhase(e.target.value),plantedAt:e.target.value==='seedling'&&plantForm.plantingMode==='nursery'?todayISO():plantForm.plantedAt,sowingDate:e.target.value==='seedling'?(plantForm.sowingDate||(plantForm.plantingMode==='nursery'?plantForm.plantedAt:'')):''})}>
           <option value="">Selecione uma opção</option><option value="direct">Semeadura direta no local definitivo</option><option value="nursery">Sementeira / muda ainda não transplantada</option><option value="seedling">Muda já transplantada para o local definitivo</option><option value="other">Outro método (maniva, estaca, divisão etc.)</option>
         </select>
       </label>
       {plantForm.plantingMode === 'seedling' && <label>Data em que semeou na sementeira<input type="date" value={plantForm.sowingDate || ''} onChange={e=>setPlantForm({...plantForm,sowingDate:e.target.value})}/><small>Opcional. Informe a data original da semeadura, se souber. A data do plantio abaixo será a ida da muda ao local definitivo.</small></label>}
-      <label>Fase atual da planta<select required value={plantForm.phase||'unknown'} onChange={e=>setPlantForm({...plantForm,phase:e.target.value})}>{phases.filter(([key])=>key!=='seed'||['direct','nursery'].includes(plantForm.plantingMode)).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><small>Atualize a fase quando o cultivo avançar. As tarefas automáticas são ajustadas à fase informada.</small></label>
+      <label>Fase atual da planta<select required value={plantForm.phase||'unknown'} onChange={e=>setPlantForm({...plantForm,phase:e.target.value})}>{phases.filter(([key])=>(key!=='seed'||['direct','nursery'].includes(plantForm.plantingMode))&&(key!=='betweenHarvests'||formCycle==='perennial'||plantForm.phase==='betweenHarvests')).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><small>Atualize a fase quando o cultivo avançar. As tarefas automáticas são ajustadas à fase informada.</small></label>
       <label>{plantForm.plantingMode === 'seedling' ? 'Data do transplantio para o local definitivo' : plantForm.plantingMode==='nursery'?'Data da semeadura ou início da muda':'Data da semeadura/plantio'}<input required type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
       <label>Local do plantio<input placeholder="Ex.: Canteiro do quintal" value={plantForm.location} onChange={e=>setPlantForm({...plantForm,location:e.target.value})}/></label>
       <label>Foto do plantio<input type="file" accept="image/*" capture="environment" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const photo=await compressPlantPhoto(file);setPlantForm(prev=>({...prev,photo}))}catch{window.alert('Não foi possível carregar esta foto. Tente outra imagem.')}}}/></label>
       {plantForm.photo && <div style={{display:'grid',gap:8}}><img src={plantForm.photo} alt="Prévia da foto do plantio" style={{width:'100%',maxHeight:180,objectFit:'cover',borderRadius:14}}/><button type="button" className="secondary-button" onClick={()=>setPlantForm(prev=>({...prev,photo:''}))}>Remover foto</button></div>}
-      <div className="form-two"><label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label><label>Previsão de colheita (dias desde o plantio)<input type="number" min="1" max="36500" placeholder="Opcional" value={plantForm.harvestDays} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value,harvestDaysSource:e.target.value?'manual':'auto'})}/><small>Deixe em branco para usar uma referência da biblioteca, quando houver um prazo em dias com marco confirmado.</small></label></div>
+      <label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label>
+      <div className="cultivation-schedule">
+        {formCycle==='perennial'&&<><label className="settings-check"><input type="checkbox" checked={Boolean(plantForm.alreadyProducing)} onChange={e=>setPlantForm({...plantForm,alreadyProducing:e.target.checked,previousHarvestDate:e.target.checked?plantForm.previousHarvestDate:'',phase:e.target.checked&&['seed','seedling','unknown'].includes(plantForm.phase)?'betweenHarvests':!e.target.checked&&plantForm.phase==='betweenHarvests'&&!plantForm.lastHarvest?'growth':plantForm.phase})}/> Já produziu antes do cadastro</label>{plantForm.alreadyProducing&&<label>Data da última colheita anterior (opcional)<input type="date" min={plantForm.plantedAt||undefined} max={todayISO()} value={plantForm.previousHarvestDate||''} onChange={e=>setPlantForm({...plantForm,previousHarvestDate:e.target.value})}/><small>Esta data será usada como referência; não cria um registro de quantidade.</small></label>}</>}
+        <b>{formCycle==='perennial'?'Primeira colheita':'Previsão de colheita'}</b>
+        <div className="form-two"><label>Prazo desde o plantio<input type="number" min="1" max={plantForm.harvestDurationUnit==='years'?100:plantForm.harvestDurationUnit==='months'?1200:36500} step="1" placeholder="Opcional" value={plantForm.harvestDays||''} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value,harvestDaysSource:e.target.value?'manual':'auto'})}/></label><label>Unidade do prazo<select value={plantForm.harvestDurationUnit||'days'} onChange={e=>setPlantForm({...plantForm,harvestDurationUnit:e.target.value,harvestDaysSource:plantForm.harvestDays?'manual':'auto'})}>{durationUnits.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
+        {formGuide?.harvest&&<p className="muted">Referência da biblioteca ({formGuide.name}): {formGuide.harvest}. Marco: {formGuide.harvestAnchor||'Não confirmado'}.</p>}
+        <p className="muted">Deixe em branco se não souber. Só será usada uma data automática quando a referência tiver unidade e marco de início claros.</p>
+        {formCycle==='perennial'&&<><b>Colheitas seguintes</b><div className="form-two"><label>Intervalo aproximado<input type="number" min="1" max={plantForm.recurringHarvestUnit==='years'?100:plantForm.recurringHarvestUnit==='days'?36500:1200} step="1" placeholder="Opcional" value={plantForm.recurringHarvestAmount||''} onChange={e=>setPlantForm({...plantForm,recurringHarvestAmount:e.target.value})}/></label><label>Unidade do intervalo<select value={plantForm.recurringHarvestUnit||'months'} onChange={e=>setPlantForm({...plantForm,recurringHarvestUnit:e.target.value})}>{durationUnits.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div><p className="muted">A próxima colheita será estimada a partir da última registrada. Informe um intervalo adequado ao seu cultivo ou deixe em branco para registrar as safras manualmente.</p></>}
+      </div>
       <label>Observações<textarea rows="3" placeholder="Anote detalhes do plantio..." value={plantForm.notes} onChange={e=>setPlantForm({...plantForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar plantio</button>
     </form></Modal>}
@@ -497,6 +522,7 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
     <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas</option>{categories.map(item=><option key={item}>{item}</option>)}</select></label>
     {loadError && <p className="muted">Não foi possível carregar a biblioteca neste aparelho. Atualize o aplicativo e tente novamente.</p>}
     <div className="library-results"><b>{filtered.length} {filtered.length===1?'resultado':'resultados'}</b>{filtered.map(item=><article className="library-card" key={item.id}><div className="library-plant-icon">🌱</div><div className="library-card-content"><b>{item.name}</b><span>{item.category}</span>
+      <p><strong>Tipo de cultivo (sugestão):</strong> {cycleLabels[cycleOf(item,item)]}</p>
       <p><strong>Como plantar:</strong> {item.plantingMethod || 'Não informado'}</p>
       <p><strong>Quantidade por cova:</strong> {item.amountPerHole || 'Não informado'}</p>
       <p><strong>Germinação:</strong> {item.germination || 'Não informado'}</p>
@@ -528,19 +554,27 @@ function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onOpen}) {
   </>
 }
 function PlantCard({plant,guide,onOpen,onWater}) {
-  const nextHarvest = plant.lastHarvest||phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
+  const perennial=cycleOf(plant,guide)==='perennial'
+  const produced=hasProduced(plant,guide)
+  const nextHarvest = phaseOf(plant)==='finished'?null:produced?nextHarvestForecast(plant,guide):harvestForecast(plant,guide)
   return <article className="plant-card" onClick={onOpen} role="button" tabIndex="0" onKeyDown={e=>(e.key==='Enter'||e.key===' ')&&(e.preventDefault(),onOpen?.())}>
-    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> Colheita estimada: {formatDate(nextHarvest)}</small>}</div>
+    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}{perennial?' · Perene':''}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> {perennial?(produced?'Próxima colheita:':'Primeira colheita estimada:'):'Colheita estimada:'} {formatDate(nextHarvest)}</small>}</div>
     {onWater&&<button className="plant-action" aria-label={"Registrar cuidado de "+plant.name} title="Registrar cuidado" onClick={e=>{e.stopPropagation();onWater()}}><Droplets size={17}/></button>}
   </article>
 }
 function PlantDetails({plant,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone}) {
   const harvest = phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
   const harvests=care.filter(c=>c.type==='Colheita'), losses=care.filter(c=>c.type==='Perda')
+  const cycle=cycleOf(plant,guide), perennial=cycle==='perennial'
+  const firstRecorded=harvests.map(c=>c.date).filter(Boolean).sort()[0]
+  const next=nextHarvestForecast(plant,guide), produced=hasProduced(plant,guide), last=latestHarvestDate(plant,guide)
   return <section><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
-    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span></div>
+    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
     <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button><button onClick={onHarvest}><Apple size={16}/> Colheita</button><button onClick={onLoss}><AlertTriangle size={16}/> Perdas</button></div>
-    <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div><div><small>{plant.lastHarvest?'Última colheita':'Colheita estimada'}</small><b>{formatDate(plant.lastHarvest||harvest)}</b></div><div><small>Intervalo de rega</small><b>{wateringIntervalText(plant.wateringDays)}</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
+    <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div>
+      {perennial?<><div><small>{firstRecorded?'Primeira colheita registrada':'Primeira colheita estimada'}</small><b>{formatDate(firstRecorded||(produced?null:harvest))}</b></div><div><small>Última colheita</small><b>{formatDate(last)}</b></div><div><small>Próxima colheita estimada</small><b>{formatDate(next)}</b></div></>:<div><small>{plant.lastHarvest?'Última colheita':'Colheita estimada'}</small><b>{formatDate(plant.lastHarvest||harvest)}</b></div>}
+      <div><small>Intervalo de rega</small><b>{wateringIntervalText(plant.wateringDays)}</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
+    {perennial&&phaseOf(plant)!=='finished'&&<div className="detail-note"><b>Cultivo perene</b><p>O plantio continua ativo entre as safras. {produced?(next?'A próxima previsão considera a última colheita e o intervalo informado.':'Informe a data da última colheita e o intervalo em Editar ou registre uma colheita, se quiser uma nova previsão automática.'):(harvest?'A primeira colheita é uma estimativa.':'Defina um prazo para a primeira colheita em Editar, caso conheça a data de produção.')}</p>{guide?.harvest&&<p>Referência da biblioteca ({guide.name}): {guide.harvest}.</p>}</div>}
     {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
     <ProductionHistory title="Colheitas" records={harvests} onAdd={onHarvest} onEdit={onEditCare} onDelete={onDeleteCare}/>
     <ProductionHistory title="Perdas" records={losses} onAdd={onLoss} onEdit={onEditCare} onDelete={onDeleteCare}/>

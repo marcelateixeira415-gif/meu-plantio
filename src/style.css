@@ -405,3 +405,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .record-row .care-record-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .care-record-actions .mini-action{height:32px;width:32px;flex:0 0 32px}
 :root[data-theme="dark"] .production-totals div{background:#2c4534;color:#e5eee6}
+
+/* First and subsequent harvest settings. */
+.cultivation-schedule{display:grid;gap:10px;border:1px solid #e0e9dc;border-radius:16px;padding:14px;background:#f4f8f2;min-width:0}
+.cultivation-schedule>b{font-size:14px}.cultivation-schedule .muted{margin:0;font-size:12px;line-height:1.5}
+:root[data-theme="dark"] .cultivation-schedule{background:#263a2c;border-color:#3b5542;color:#e5eee6}
+.cultivation-schedule label.settings-check{display:flex;align-items:center;gap:10px;margin:0}
+.cultivation-schedule .settings-check input{width:20px;min-width:20px;height:20px;min-height:20px;flex:none;accent-color:#39764c}
