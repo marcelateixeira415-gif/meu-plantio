@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cycleOf, findGuide, addDuration, guideDuration, harvestForecast, nextHarvestForecast, latestHarvestDate, hasProduced, reconcileCultivationTasks, taskKind, applyCareRecord } from '../src/cultivation.js'
+import { cycleOf, findGuide, addDuration, guideDuration, harvestForecast, fullProductionForecast, nextHarvestForecast, latestHarvestDate, hasProduced, reconcileCultivationTasks, taskKind, applyCareRecord } from '../src/cultivation.js'
 import { copyPlantForm } from '../src/plantHelpers.js'
 
 const today='2026-12-28'
@@ -92,4 +92,34 @@ test('duplicate copies cycle and interval settings but not production history',(
   assert.equal(copy.alreadyProducing,false)
   assert.equal(copy.previousHarvestDate,'')
   assert.equal(copy.lastHarvest,undefined)
+})
+
+test('full production estimate is separate from first and subsequent harvest dates',()=>{
+  const mature={...p,fullProductionAmount:'4',fullProductionUnit:'years'}
+  assert.equal(harvestForecast(mature,coffeeGuide),'2026-02-28')
+  assert.equal(fullProductionForecast(mature,coffeeGuide),'2028-02-29')
+  const productive={...mature,lastHarvest:'2026-10-20'}
+  assert.equal(fullProductionForecast(productive,coffeeGuide),'2028-02-29')
+  assert.equal(nextHarvestForecast(productive,coffeeGuide),'2027-10-20')
+  assert.equal(harvests(reconcileCultivationTasks(data(mature),[coffeeGuide],today)).length,1)
+})
+test('full production is optional, not inferred from the library or invalid duration',()=>{
+  assert.equal(fullProductionForecast(p,coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'1',fullProductionUnit:'years'},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'0',fullProductionUnit:'years'},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'4',fullProductionUnit:'years',plantedAt:''},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'4',cycleType:'cycle'},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'4',status:'Finalizado'},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...p,fullProductionAmount:'24',fullProductionUnit:'months'},coffeeGuide),'2026-02-28')
+})
+test('a known full production estimate does not require inventing a first harvest date',()=>{
+  const plant={...p,harvestDays:'',harvestDaysSource:'auto',fullProductionAmount:'4',fullProductionUnit:'years'}
+  assert.equal(harvestForecast(plant,coffeeGuide),null)
+  assert.equal(fullProductionForecast(plant,coffeeGuide),'2028-02-29')
+})
+test('duplicating a perennial keeps full production settings and recalculates from the new date',()=>{
+  const form=copyPlantForm({...p,fullProductionAmount:'4',fullProductionUnit:'years',lastHarvest:'2026-10-20'},{plantedAt:'2026-12-29',alreadyProducing:false})
+  assert.equal(form.fullProductionAmount,'4')
+  assert.equal(fullProductionForecast(form,coffeeGuide),'2030-12-29')
+  assert.equal(form.lastHarvest,undefined)
 })

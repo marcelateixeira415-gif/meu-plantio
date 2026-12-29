@@ -84,6 +84,13 @@ export function harvestForecast(plant, guide) {
   if (plant.harvestDaysSource==null&&Number(plant.harvestDays)===90&&/\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'')) return null
   return positive(plant.harvestDays)?addDuration(plant.plantedAt,plant.harvestDays,plant.harvestDurationUnit||'days'):null
 }
+// Full production is an independent, optional grower-supplied estimate.
+export function fullProductionForecast(plant,guide) {
+  if (!isPerennial(plant,guide) || phaseOf(plant)==='finished') return null
+  const estimate=addDuration(plant.plantedAt,plant.fullProductionAmount,plant.fullProductionUnit||'years')
+  const first=harvestForecast(plant,guide)
+  return estimate && (!first || estimate>=first) ? estimate : null
+}
 export const hasProduced = (plant,guide) => Boolean(plant.lastHarvest || (isPerennial(plant,guide)&&(plant.alreadyProducing||phaseOf(plant)==='betweenHarvests')))
 export const latestHarvestDate = (plant,guide) => [plant.lastHarvest,isPerennial(plant,guide)&&plant.alreadyProducing?plant.previousHarvestDate:null].filter(Boolean).sort().at(-1)||null
 export function nextHarvestForecast(plant,guide) {
