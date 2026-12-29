@@ -123,3 +123,16 @@ test('duplicating a perennial keeps full production settings and recalculates fr
   assert.equal(fullProductionForecast(form,coffeeGuide),'2030-12-29')
   assert.equal(form.lastHarvest,undefined)
 })
+
+test('first and full production can count from different known dates but wait for missing dates',()=>{
+  const plant={...p,sowingDate:'2023-10-10',harvestAnchor:'transplant',fullProductionAmount:'4',fullProductionUnit:'years',fullProductionAnchor:'sowing'}
+  assert.equal(harvestForecast(plant,coffeeGuide),'2026-02-28')
+  assert.equal(fullProductionForecast(plant,coffeeGuide),'2027-10-10')
+  assert.equal(fullProductionForecast({...plant,sowingDate:''},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...plant,fullProductionAnchor:''},coffeeGuide),null)
+  assert.equal(fullProductionForecast({...plant,fullProductionAmount:'2'},coffeeGuide),null)
+  const duplicated=copyPlantForm(plant,{plantedAt:'2026-12-29',sowingDate:''})
+  assert.equal(duplicated.harvestAnchor,'transplant')
+  assert.equal(duplicated.fullProductionAnchor,'sowing')
+  assert.equal(fullProductionForecast(duplicated,coffeeGuide),null)
+})

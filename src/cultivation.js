@@ -66,28 +66,46 @@ export function guideDuration(guide) {
   const unit=/^dia/i.test(match[2])?'days':/^an/i.test(match[2])?'years':'months'
   return {amount:Number(match[1]),unit}
 }
-export function harvestForecast(plant, guide) {
-  if (plant.harvestDaysSource==='manual' || plant.productionPlanId!=null)
-    return addDuration(plant.plantedAt,plant.harvestDays,plant.harvestDurationUnit||'days')
+export const harvestAnchors = [['sowing','Semeadura'],['transplant','Transplantio'],['planting','Plantio no local definitivo']]
+export const harvestAnchorLabel = anchor => harvestAnchors.find(([key])=>key===anchor)?.[1] || (anchor==='registered'?'Data cadastrada (regra anterior)':'Não informado')
+export function resolveHarvestAnchorDate(plant,anchor) {
+  if (anchor==='registered') return plant.plantedAt || null // legacy estimates only
+  if (anchor==='sowing') return plant.plantingMode==='direct' ? plant.plantedAt||null : plant.sowingDate||null
+  if (anchor==='transplant') return plant.plantingMode==='seedling' ? plant.plantedAt||null : null
+  if (anchor==='planting') return ['direct','seedling','other'].includes(plant.plantingMode) ? plant.plantedAt||null : null
+  return null
+}
+export function guideHarvestAnchor(guide) {
   const anchor=normalizeName(guide?.harvestAnchor)
+  if (anchor==='semeadura') return 'sowing'
+  if (['transplantio','plantio da muda','plantio das mudas'].includes(anchor)) return 'transplant'
+  if (anchor==='plantio') return 'planting'
+  return ''
+}
+export function harvestForecastAnchor(plant,guide) {
+  if (plant.harvestDaysSource==='manual' || plant.productionPlanId!=null && plant.harvestDaysSource!=='auto')
+    return plant.harvestAnchor ?? 'registered'
+  return guideHarvestAnchor(guide) || (plant.harvestAnchor==null && plant.harvestDaysSource==null && positive(plant.harvestDays) ? 'registered' : '')
+}
+export function harvestForecast(plant, guide) {
+  if (plant.harvestDaysSource==='manual' || plant.productionPlanId!=null && plant.harvestDaysSource!=='auto')
+    return addDuration(resolveHarvestAnchorDate(plant,harvestForecastAnchor(plant,guide)),plant.harvestDays,plant.harvestDurationUnit||'days')
+  const anchor=guideHarvestAnchor(guide)
   const duration=guideDuration(guide)
-  const sowed=plant.plantingMode==='seedling'?plant.sowingDate:
-    ['direct','nursery'].includes(plant.plantingMode)?(plant.sowingDate||plant.plantedAt):''
-  const base=anchor==='semeadura'?sowed:
-    ['transplantio','plantio da muda','plantio das mudas'].includes(anchor)?
-      (plant.plantingMode==='seedling'?plant.plantedAt:''):
-    anchor==='plantio'&&plant.plantingMode!=='nursery'?plant.plantedAt:''
-  if (duration&&base) return addDuration(base,duration.amount,duration.unit)
-  // The old 90-day default, or an unmarked older estimate on a perennial,
-  // needs confirmation rather than silently scheduling an implausible date.
+  // A confirmed reference with an unknown date must wait, not fall back to a different event.
+  if (duration&&anchor) return addDuration(resolveHarvestAnchorDate(plant,anchor),duration.amount,duration.unit)
+  // Preserve older manual-looking estimates only when not marked as automatic.
   if (isPerennial(plant,guide) && plant.harvestDaysSource==null) return null
   if (plant.harvestDaysSource==null&&Number(plant.harvestDays)===90&&/\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'')) return null
-  return positive(plant.harvestDays)?addDuration(plant.plantedAt,plant.harvestDays,plant.harvestDurationUnit||'days'):null
+  return plant.harvestDaysSource==null && positive(plant.harvestDays)?addDuration(resolveHarvestAnchorDate(plant,plant.harvestAnchor??'registered'),plant.harvestDays,plant.harvestDurationUnit||'days'):null
 }
 // Full production is an independent, optional grower-supplied estimate.
+export function fullProductionDate(plant) {
+  return addDuration(resolveHarvestAnchorDate(plant,plant.fullProductionAnchor??'registered'),plant.fullProductionAmount,plant.fullProductionUnit||'years')
+}
 export function fullProductionForecast(plant,guide) {
   if (!isPerennial(plant,guide) || phaseOf(plant)==='finished') return null
-  const estimate=addDuration(plant.plantedAt,plant.fullProductionAmount,plant.fullProductionUnit||'years')
+  const estimate=fullProductionDate(plant)
   const first=harvestForecast(plant,guide)
   return estimate && (!first || estimate>=first) ? estimate : null
 }
@@ -128,7 +146,7 @@ export function reconcileCultivationTasks(data, guides, today) {
       }
       if (p.harvestDaysSource==null && Number(p.harvestDays)===90 && /\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'') && p.productionPlanId==null) return false
       const forecast=phase==='harvesting' ? p.phaseSince||today : harvestForecast(p,guide)
-      if (p.harvestDaysSource!=null || phase==='harvesting') return forecast===t.date
+      if (p.harvestDaysSource!=null || p.harvestAnchor!=null || (guideHarvestAnchor(guide)&&guideDuration(guide)) || phase==='harvesting') return forecast===t.date
     }
     return true
   })

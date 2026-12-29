@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reconcileCultivationTasks, phaseOf, taskKind, harvestForecast, totalsByUnit, applyCareRecord, deleteCareRecord, recordDescription } from '../src/cultivation.js'
+import { reconcileCultivationTasks, phaseOf, taskKind, harvestForecast, resolveHarvestAnchorDate, harvestForecastAnchor, totalsByUnit, applyCareRecord, deleteCareRecord, recordDescription } from '../src/cultivation.js'
 
 const today='2026-12-28'
 const guide={name:'Tomate',germination:'6–8',harvest:'75–120 dias',harvestAnchor:'Não confirmado'}
@@ -96,4 +96,42 @@ test('actual harvest suppresses obsolete estimated harvest but leaves manually s
   const tasks=reconcileCultivationTasks(after,[guide],today)
   assert.equal(tasks.some(t=>taskKind(t)==='harvest'),false)
   assert.ok(tasks.some(t=>t.id===55))
+})
+
+test('manual forecast follows the selected event instead of the registered date',()=>{
+  assert.equal(harvestForecast({...plant,harvestAnchor:'sowing'},guide),'2027-02-13')
+  assert.equal(harvestForecast({...plant,harvestAnchor:'transplant'},guide),'2027-03-18')
+  assert.equal(harvestForecast({...plant,harvestAnchor:'planting'},guide),'2027-03-18')
+  assert.equal(harvestForecast({...plant,harvestAnchor:''},guide),null)
+  assert.equal(harvestForecast({...plant,harvestAnchor:'sowing',sowingDate:''},guide),null)
+  assert.equal(harvestForecast(plant,guide),'2027-03-18') // legacy
+})
+test('nursery and unknown dates never substitute the start of a seedling for transplant or sowing',()=>{
+  const nursery={...plant,plantingMode:'nursery',sowingDate:''}
+  assert.equal(resolveHarvestAnchorDate(nursery,'sowing'),null)
+  assert.equal(resolveHarvestAnchorDate(nursery,'planting'),null)
+  assert.equal(resolveHarvestAnchorDate(nursery,'transplant'),null)
+  assert.equal(resolveHarvestAnchorDate({...nursery,sowingDate:'2026-11-01'},'sowing'),'2026-11-01')
+  assert.equal(resolveHarvestAnchorDate({...nursery,plantingMode:'direct'},'sowing'),today)
+  const reference={...guide,harvestAnchor:'Transplantio'}
+  assert.equal(harvestForecast({...nursery,harvestDaysSource:'auto'},reference),null)
+  assert.equal(harvestForecastAnchor({...nursery,harvestDaysSource:'auto'},reference),'transplant')
+})
+test('changing anchor replaces pending automatic harvest but preserves completed and manual history',()=>{
+  const p={...plant,harvestAnchor:'transplant'}
+  const tasks=reconcileCultivationTasks(data(p),[guide],today)
+  const completed={id:9991,plantId:10,type:'Colheita',generatedHarvest:true,harvestStage:'first',date:'2026-10-01',done:true}
+  const manual={id:9992,plantId:10,type:'Colheita',date:'2027-01-01',title:'Minha tarefa',done:false}
+  const changed=reconcileCultivationTasks(data({...p,harvestAnchor:'sowing'},[...tasks,manual]),[guide],today)
+  assert.equal(changed.find(t=>taskKind(t)==='harvest').date,'2027-02-13')
+  assert.ok(changed.includes(manual))
+  const missing=reconcileCultivationTasks(data({...p,harvestAnchor:'sowing',sowingDate:''},[...changed,completed]),[guide],today)
+  assert.equal(missing.some(t=>taskKind(t)==='harvest'&&!t.done),false)
+  assert.ok(missing.includes(completed))
+  assert.ok(missing.includes(manual))
+})
+test('registered production lots can use sowing anchor and clearing input restores automatic reference',()=>{
+  const lot={...plant,plantingMode:'direct',productionPlanId:23,harvestAnchor:'sowing'}
+  assert.equal(harvestForecast(lot,guide),'2027-03-18')
+  assert.equal(harvestForecast({...lot,harvestDays:'',harvestDaysSource:'auto'},{...guide,harvestAnchor:'Semeadura'}),'2027-03-13')
 })
