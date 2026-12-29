@@ -2,8 +2,6 @@ name: Gerar chave de assinatura Android # nova tentativa após configurar segred
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -52,3 +50,4 @@ jobs:
             meu-plantio-upload-base64.txt
           if-no-files-found: error
           retention-days: 7
+

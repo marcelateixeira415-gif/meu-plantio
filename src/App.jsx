@@ -258,7 +258,7 @@ export default function App() {
   }
 
   const openNewPlant = () => { setDuplicating(false); setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
-  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm({...copyPlantForm(plant, emptyPlant()),phase:defaultPhase(plant.plantingMode),harvestDays:cycleOf(plant,findGuide(cropGuides,plant))==='perennial'&&plant.harvestDaysSource==null?'':plant.harvestDays??'',harvestDaysSource:plant.harvestDaysSource}); setModal('plant') }
+  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm({...copyPlantForm(plant, emptyPlant(), {perennial:cycleOf(plant,findGuide(cropGuides,plant))==='perennial'}),phase:defaultPhase(plant.plantingMode)}); setModal('plant') }
   const openEditPlant = plant => {
     setDuplicating(false); setEditingId(plant.id)
     const perennial=cycleOf(plant,findGuide(cropGuides,plant))==='perennial'

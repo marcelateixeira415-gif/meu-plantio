@@ -38,3 +38,38 @@ test('unique numeric IDs and singular Portuguese labels', () => {
   assert.equal(daysText(1),'1 dia')
   assert.equal(daysText(15),'15 dias')
 })
+
+test('duplicate perennial keeps schedule settings but starts without production history', () => {
+  const original = {name:'Café',plantingMode:'seedling',cycleType:'perennial',harvestDays:'2',harvestDaysSource:'manual',harvestDurationUnit:'years',recurringHarvestAmount:'12',recurringHarvestUnit:'months',alreadyProducing:true,previousHarvestDate:'2026-10-01',lastHarvest:'2026-11-01',phase:'betweenHarvests',phaseSince:'2026-11-01'}
+  const empty = {alreadyProducing:false,previousHarvestDate:'',phase:'unknown',plantedAt:'2026-12-28',harvestDaysSource:'auto'}
+  const form = copyPlantForm(original,empty,{perennial:true})
+  assert.equal(form.harvestDays,'2')
+  assert.equal(form.harvestDaysSource,'manual')
+  assert.equal(form.harvestDurationUnit,'years')
+  assert.equal(form.recurringHarvestAmount,'12')
+  assert.equal(form.recurringHarvestUnit,'months')
+  assert.equal(form.alreadyProducing,false)
+  assert.equal(form.previousHarvestDate,'')
+  assert.equal(form.phase,'unknown')
+  assert.equal('lastHarvest' in form,false)
+  assert.equal('phaseSince' in form,false)
+  assert.equal(original.alreadyProducing,true)
+})
+test('duplicate does not carry uncertain legacy perennial estimates', () => {
+  const form=copyPlantForm({name:'Manga',harvestDays:'90'},{harvestDays:'',harvestDaysSource:'auto'},{perennial:true})
+  assert.equal(form.harvestDays,'')
+  assert.equal(form.harvestDaysSource,'auto')
+})
+test('duplicate of a planned lot preserves the confirmed duration but removes generated lot labels', () => {
+  const original={name:'Coentro',variety:'Lote 3',notes:'Lote 3 do planejamento de produção contínua.',harvestDays:'35',productionPlanId:1,productionLotIndex:2}
+  const form=copyPlantForm(original,{variety:'',notes:''})
+  assert.equal(form.harvestDays,'35')
+  assert.equal(form.harvestDaysSource,'manual')
+  assert.equal(form.variety,'')
+  assert.equal(form.notes,'')
+  assert.equal('productionPlanId' in form,false)
+  assert.equal('productionLotIndex' in form,false)
+  const edited=copyPlantForm({...original,variety:'Verdão',notes:'Canteiro 2'}, {})
+  assert.equal(edited.variety,'Verdão')
+  assert.equal(edited.notes,'Canteiro 2')
+})

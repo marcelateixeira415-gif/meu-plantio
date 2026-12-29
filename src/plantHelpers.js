@@ -44,13 +44,27 @@ export function nextRecordId(records, now = Date.now()) {
   return id
 }
 
-export function copyPlantForm(plant, empty) {
+export function copyPlantForm(plant, empty, { perennial = false } = {}) {
   // Copy editable settings only, never identities, histories, photos or plan links.
   const result = { ...empty }
-  for (const key of ['name','variety','location','wateringDays','harvestDays','notes','plantingMode','cycleType','harvestDurationUnit','recurringHarvestAmount','recurringHarvestUnit']) {
+  for (const key of ['name','variety','location','wateringDays','harvestDays','notes','plantingMode','cycleType','harvestDurationUnit','recurringHarvestAmount','recurringHarvestUnit','propagationMethod','harvestAnchor','fullProductionAmount','fullProductionUnit','fullProductionAnchor']) {
     if (plant[key] != null) result[key] = plant[key]
   }
   result.plantingMode ||= 'other'
+  // Do not turn an unconfirmed legacy perennial estimate into a new forecast.
+  const hasPlan = plant.productionPlanId != null
+  if (perennial && plant.harvestDaysSource == null && !hasPlan) {
+    result.harvestDays = ''
+    result.harvestDaysSource = 'auto'
+  } else {
+    result.harvestDaysSource = plant.harvestDaysSource ?? (hasPlan ? 'manual' : undefined)
+  }
+  // Remove the generated lot labels, while preserving real, user-edited settings.
+  if (hasPlan && plant.productionLotIndex != null) {
+    const lot = 'Lote ' + (Number(plant.productionLotIndex) + 1)
+    if (result.variety === lot) result.variety = ''
+    if (result.notes === lot + ' do planejamento de produção contínua.') result.notes = ''
+  }
   return result
 }
 
