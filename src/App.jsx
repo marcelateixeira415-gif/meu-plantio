@@ -8,7 +8,8 @@ import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import ProductionPlanning from './ProductionPlanning.jsx'
-import { cleanAutomaticTasks, isAutomaticHarvest, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
+import { cleanAutomaticTasks, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
+import { phases, phaseOf, phaseLabel, defaultPhase, findGuide, harvestForecast, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord } from './cultivation.js'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 const bibliotecaCultivos = cultivos.map(item => {
@@ -19,7 +20,7 @@ import {
   Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
   X, Check, Flower2, Shovel, Pencil, Trash2, BookOpen, Clock3,
   ClipboardList, CircleCheck, CalendarPlus, ArrowLeft, Camera, Heart,
-  CloudSun, Scissors, Apple, Filter, Info, Settings, MoreVertical, Copy
+  CloudSun, Scissors, Apple, Filter, Info, Settings, MoreVertical, Copy, AlertTriangle
 } from 'lucide-react'
 
 const STORAGE_KEY = 'meu-plantio-dados-v2'
@@ -45,7 +46,7 @@ const loadData = () => {
 const careTypes = [
   { value:'Rega', icon:Droplets }, { value:'Adubação', icon:Shovel },
   { value:'Poda', icon:Scissors }, { value:'Colheita', icon:Apple },
-  { value:'Observação', icon:BookOpen }
+  { value:'Observação', icon:BookOpen }, { value:'Perda', icon:AlertTriangle }
 ]
 
 function compressPlantPhoto(file) {
@@ -67,15 +68,11 @@ function compressPlantPhoto(file) {
     image.src = objectUrl
   })
 }
-const emptyPlant = () => ({ name:'', variety:'', plantingMode:'', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'90', notes:'', photo:'' })
-const firstDayValue = value => {
-  const match = String(value || '').match(/\d+/)
-  return match ? Number(match[0]) : null
-}
-
+const emptyPlant = () => ({ name:'', variety:'', plantingMode:'', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', phase:'unknown', notes:'', photo:'' })
 export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
+  const [guidesReady, setGuidesReady] = useState(false)
   const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') === 'true')
   const [theme, setTheme] = useState(() => localStorage.getItem('meu-plantio-theme') || 'system')
@@ -90,7 +87,8 @@ export default function App() {
   const [libraryQuery, setLibraryQuery] = useState('')
   const [libraryCategory, setLibraryCategory] = useState('Todas')
   const [plantForm, setPlantForm] = useState(emptyPlant)
-  const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'' })
+  const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'', quantity:'', unit:'kg', reason:'' })
+  const [editingCareId, setEditingCareId] = useState(null)
   const [taskForm, setTaskForm] = useState({ plantId:'', title:'', type:'Rega', date:todayISO(), notes:'' })
   const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
   const [financeForm, setFinanceForm] = useState({ plantId:'', date:todayISO(), category:'Sementes', description:'', amount:'', notes:'' })
@@ -120,7 +118,7 @@ export default function App() {
     localStorage.setItem('meu-plantio-notification-time', notificationTime)
     localStorage.setItem('meu-plantio-notifications-enabled', String(notificationsEnabled))
   }, [notificationTime, notificationsEnabled])
-  useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])) }, [])
+  useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])).finally(()=>setGuidesReady(true)) }, [])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     let cancelled = false
@@ -157,36 +155,12 @@ export default function App() {
     return () => { cancelled = true }
   }, [data.plants, notificationTime, notificationsEnabled])
   useEffect(() => {
-    const today = todayISO()
+    if (!guidesReady) return
     setData(prev => {
-      const tasks = cleanAutomaticTasks(prev.tasks, prev.care)
-      const additions = []
-      const allocateId = () => nextRecordId([...tasks, ...additions])
-      for (const plant of prev.plants) {
-        if (plant.status === 'Finalizado') continue
-        if (!tasks.some(task => task.plantId === plant.id && task.dailyWatering && task.date === today)) {
-          additions.push({
-            id: allocateId(), plantId: plant.id,
-            title: 'Verificar necessidade de rega de ' + plant.name,
-            type: 'Rega', date: today,
-            notes: 'Lembrete diário. Verifique a umidade do solo antes de regar.',
-            dailyWatering: true, done: false
-          })
-        }
-        if (plant.plantedAt && Number(plant.harvestDays || 90) > 0 &&
-            !tasks.some(task => task.plantId === plant.id && isAutomaticHarvest(task))) {
-          additions.push({
-            id: allocateId(), plantId: plant.id,
-            title: 'Verificar previsão de colheita de ' + plant.name,
-            type: 'Colheita', date: plusDays(plant.plantedAt, Number(plant.harvestDays || 90)),
-            notes: 'Previsão calculada com o prazo de colheita do cadastro. É uma estimativa; observe o desenvolvimento da planta.',
-            generatedHarvest: true, done: false
-          })
-        }
-      }
-      return additions.length || tasks !== prev.tasks ? { ...prev, tasks: [...additions, ...tasks] } : prev
+      const tasks=reconcileCultivationTasks(prev,cropGuides,todayISO())
+      return tasks===prev.tasks ? prev : {...prev,tasks}
     })
-  }, [data.plants])
+  }, [data.plants, cropGuides, guidesReady])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
@@ -252,7 +226,7 @@ export default function App() {
       link.download = filename
       document.body.appendChild(link); link.click(); link.remove()
       setTimeout(()=>URL.revokeObjectURL(url),1500)
-      window.alert('Backup preparado. Guarde o arquivo JSON em um local seguro. Ele inclui seus plantios, fotos, cuidados, tarefas, diário e financeiro.')
+      window.alert('Backup preparado. Guarde o arquivo JSON em um local seguro. Ele inclui seus plantios, fotos, cuidados, colheitas, perdas, tarefas, diário e financeiro.')
     } catch(error) {
       console.warn('Não foi possível exportar o backup:', error)
       window.alert('Não foi possível exportar o backup. Tente novamente.')
@@ -284,55 +258,55 @@ export default function App() {
   }
 
   const openNewPlant = () => { setDuplicating(false); setEditingId(null); setPlantForm(emptyPlant()); setModal('plant') }
-  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm(copyPlantForm(plant, emptyPlant())); setModal('plant') }
-  const openEditPlant = (plant) => { setDuplicating(false); setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant, plantingMode:plant.plantingMode || 'other' }); setModal('plant') }
-  const savePlant = (e) => {
+  const openDuplicatePlant = plant => { setEditingId(null); setDuplicating(true); setPlantForm({...copyPlantForm(plant, emptyPlant()),phase:defaultPhase(plant.plantingMode),harvestDaysSource:plant.harvestDaysSource}); setModal('plant') }
+  const openEditPlant = (plant) => { setDuplicating(false); setEditingId(plant.id); setPlantForm({ ...emptyPlant(), ...plant, plantingMode:plant.plantingMode || 'other', phase:phaseOf(plant), harvestDaysSource:plant.harvestDaysSource }); setModal('plant') }
+  const savePlant = e => {
     e.preventDefault()
     if (!plantForm.name.trim()) return
-    if (editingId) update('plants', plants.map(p => p.id === editingId ? { ...p, ...plantForm, name:plantForm.name.trim() } : p))
-    else {
-      setData(prev => {
-        const id = nextRecordId(prev.plants)
-        const newPlant = { ...plantForm, name:plantForm.name.trim(), id, status:'Ativo', createdAt:todayISO() }
-        const generated = []
-        const allocateId = () => nextRecordId([...prev.tasks,...generated])
-        const guide = cropGuides.find(item => item.name.toLocaleLowerCase('pt-BR') === plantForm.name.trim().toLocaleLowerCase('pt-BR'))
-        if (guide) {
-          const germination = firstDayValue(guide.germination)
-          const harvest = firstDayValue(guide.harvest)
-          const transplantText = String(guide.transplant || '').toLocaleLowerCase('pt-BR')
-          const harvestAnchor = String(guide.harvestAnchor || '').toLocaleLowerCase('pt-BR')
-          const isSeedling = plantForm.plantingMode === 'seedling'
-          const sowingDate = isSeedling ? plantForm.sowingDate : (plantForm.plantingMode === 'direct' ? plantForm.plantedAt : '')
-          const transplantMatch = transplantText.match(/(\d+)\s*(?:-|a|–|até)\s*(\d+)?\s*dias?\s+ap[oó]s\s+germinar/)
-          const transplantDays = transplantMatch ? Number(transplantMatch[1]) : null
-          if (sowingDate && germination) generated.push({ id:allocateId(), plantId:id, title:'Verificar germinação de '+guide.name, type:'Observação', date:plusDays(sowingDate,germination), notes:'Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.', done:false })
-          if (isSeedling && sowingDate && germination && transplantDays) {
-            generated.push({ id:allocateId(), plantId:id, title:'Verificar se a muda está pronta para transplantio: '+guide.name, type:'Observação', date:plusDays(sowingDate,germination+transplantDays), notes:'Referência da biblioteca: '+guide.transplant+'. Confira o desenvolvimento da muda antes de levar ao canteiro.', done:false })
-          }
-          const harvestBase = /transplantio/.test(harvestAnchor)
-            ? (isSeedling ? plantForm.plantedAt : '')
-            : (/semeadura/.test(harvestAnchor) ? sowingDate : '')
-          if (harvestBase && harvest) generated.push({ id:allocateId(), plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(harvestBase,harvest), notes:'Prazo de referência: '+guide.harvest+'. Marco: '+guide.harvestAnchor+'. É uma estimativa; observe o desenvolvimento da planta.', generatedHarvest:true, done:false })
-          else if (plantForm.plantedAt && Number(plantForm.harvestDays) > 0) generated.push({ id:allocateId(), plantId:id, title:'Verificar previsão de colheita de '+guide.name, type:'Colheita', date:plusDays(plantForm.plantedAt,Number(plantForm.harvestDays)), notes:'Previsão calculada com o prazo informado no cadastro do plantio. É uma estimativa; observe o desenvolvimento da planta.', generatedHarvest:true, done:false })
-        }
-        return { ...prev, plants: [newPlant, ...prev.plants], tasks: [...generated, ...prev.tasks] }
-      })
+    if (plantForm.plantingMode==='seedling' && plantForm.sowingDate && plantForm.sowingDate>plantForm.plantedAt) {
+      window.alert('A data da semeadura não pode ser posterior ao transplantio.'); return
     }
-    setModal(''); setTab('Plantios')
+    setData(prev=>{
+      const current=prev.plants.find(p=>p.id===editingId)
+      const status=plantForm.phase==='finished'?'Finalizado':'Ativo'
+      const patch={...plantForm,name:plantForm.name.trim(),status,phaseSince:current && phaseOf(current)===plantForm.phase ? current.phaseSince||todayISO() : todayISO()}
+      const plant=current?{...current,...patch}:{...patch,id:nextRecordId(prev.plants),createdAt:todayISO()}
+      return {...prev,plants:current?prev.plants.map(p=>p.id===current.id?plant:p):[plant,...prev.plants]}
+    })
+    setModal(''); setTab(editingId?'Detalhes':'Plantios')
   }
   const deletePlant = (id) => {
     if (!window.confirm('Excluir este plantio e os registros relacionados?')) return
     setData(prev => ({ ...prev, plants:prev.plants.filter(p=>p.id!==id), care:prev.care.filter(c=>c.plantId!==id), tasks:prev.tasks.filter(t=>t.plantId!==id), diary:prev.diary.filter(d=>d.plantId!==id) }))
     setSelectedId(null); setTab('Plantios')
   }
-  const openCare = (plantId='') => { setCareForm({ plantId:String(plantId||''), type:'Rega', date:todayISO(), notes:'' }); setModal('care') }
-  const saveCare = (e) => {
+  const openCare = (plantId='',type='Rega') => {
+    setEditingCareId(null)
+    setCareForm({plantId:String(plantId||''),type,date:todayISO(),notes:'',quantity:'',unit:type==='Perda'?'unidades':'kg',reason:''})
+    setModal('care')
+  }
+  const editCare = record => {
+    setEditingCareId(record.id)
+    setCareForm({...record,plantId:String(record.plantId),quantity:String(record.quantity??''),unit:record.unit||'kg',reason:record.reason||''})
+    setModal('care')
+  }
+  const deleteCare = record => {
+    if (window.confirm('Excluir este registro?')) setData(prev=>deleteCareRecord(prev,record.id))
+  }
+  const saveCare = e => {
     e.preventDefault()
-    const record = { ...careForm, id:Date.now(), plantId:Number(careForm.plantId), createdAt:Date.now() }
-    update('care', [record, ...data.care])
-    if (record.type === 'Rega') update('plants', plants.map(p => p.id === record.plantId ? { ...p, lastWatered:record.date } : p))
-    if (record.type === 'Colheita') update('plants', plants.map(p => p.id === record.plantId ? { ...p, lastHarvest:record.date } : p))
+    if (!careForm.plantId || !careForm.date || careForm.date>todayISO()) return
+    const detailed=['Colheita','Perda'].includes(careForm.type)
+    const quantity=Number(careForm.quantity)
+    if (detailed && (!Number.isFinite(quantity)||quantity<=0||!units.includes(careForm.unit))) return
+    if (careForm.type==='Perda' && !lossReasons.includes(careForm.reason)) return
+    setData(prev=>{
+      const record={...careForm, id:editingCareId??nextRecordId(prev.care), plantId:Number(careForm.plantId), createdAt:careForm.createdAt||Date.now()}
+      if (detailed) record.quantity=quantity
+      else { delete record.quantity; delete record.unit }
+      if (record.type!=='Perda') delete record.reason
+      return applyCareRecord(prev,record,editingCareId)
+    })
     setModal('')
   }
   const openTask = (plantId='') => { setTaskForm({ plantId:String(plantId||''), title:'', type:'Rega', date:todayISO(), notes:'' }); setModal('task') }
@@ -386,7 +360,7 @@ export default function App() {
     const existing = (data.productionPlans || []).find(item => item.id === plan.id)
     if (!existing || (existing.registeredLots || []).includes(lotIndex)) return
     const id = nextRecordId(data.plants)
-    const plant = { id, name:plan.cropName, variety:'Lote '+(lotIndex+1), plantingMode:'direct', sowingDate:'', plantedAt:plantingDate, location:'Produção contínua', wateringDays:'2', harvestDays:String(plan.harvestDays), notes:'Lote '+(lotIndex+1)+' do planejamento de produção contínua.', photo:'', status:'Ativo', createdAt:todayISO(), productionPlanId:plan.id, productionLotIndex:lotIndex }
+    const plant = { id, name:plan.cropName, variety:'Lote '+(lotIndex+1), plantingMode:'direct', phase:'seed', phaseSince:plantingDate, sowingDate:'', plantedAt:plantingDate, location:'Produção contínua', wateringDays:'2', harvestDays:String(plan.harvestDays), harvestDaysSource:'manual', notes:'Lote '+(lotIndex+1)+' do planejamento de produção contínua.', photo:'', status:'Ativo', createdAt:todayISO(), productionPlanId:plan.id, productionLotIndex:lotIndex }
     const harvestTask = { id:nextRecordId(data.tasks), plantId:id, title:'Verificar colheita do lote '+(lotIndex+1)+' de '+plan.cropName, type:'Colheita', date:plusDays(plantingDate, Number(plan.harvestDays)), notes:'Previsão estimada do planejamento de produção contínua. Observe o desenvolvimento real da cultura.', generatedHarvest:true, done:false }
     setData(prev => ({ ...prev, plants:[plant,...prev.plants], tasks:[harvestTask,...prev.tasks], productionPlans:(prev.productionPlans||[]).map(item=>item.id===plan.id?{...item,registeredLots:[...(item.registeredLots||[]),lotIndex]}:item) }))
     window.alert('Lote registrado em Meus plantios. A previsão de colheita foi adicionada ao calendário.')
@@ -398,20 +372,20 @@ export default function App() {
       <div className="top-menu-wrap"><button className="icon-button menu-trigger" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreVertical size={21}/></button>{menuOpen && <><button className="menu-dismiss" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}></button><div className="top-menu">{[['Diário',BookOpen],['Biblioteca',Flower2],['Produção contínua',Sprout],['Configurações',Settings],['Apoiar o projeto',Heart]].map(([label,Icon])=><button key={label} onClick={()=>{setTab(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span><ChevronRight size={15}/></button>)}</div></>}</div>
     </header>
     <main>
-      {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
+      {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} guides={cropGuides} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
       {tab === 'Plantios' && <section>
         <PageTitle eyebrow="SEU ESPAÇO VERDE" title="Meus plantios" subtitle="Acompanhe cada planta de perto."/>
         <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar planta ou local..."/></label>
         <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
-        {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
+        {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} guide={findGuide(cropGuides,p)} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
       </section>}
-      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask}/>}
+      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask}/>}
       {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
       {tab === 'Cuidados' && <section><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registre o que você fez pelas suas plantas."/>
         <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
-        <div className="care-grid">{careTypes.map(({value,icon:Icon})=><div key={value}><Icon/><b>{value}</b><span>{value==='Rega'?'Registre quando molhar suas plantas.':value==='Adubação'?'Acompanhe a nutrição do solo.':value==='Poda'?'Anote podas e manutenção.':value==='Colheita'?'Guarde o registro da sua colheita.':'Anote observações importantes.'}</span></div>)}</div>
+        <div className="care-grid">{careTypes.map(({value,icon:Icon})=><div key={value}><Icon/><b>{value}</b><span>{value==='Rega'?'Registre quando molhar suas plantas.':value==='Adubação'?'Acompanhe a nutrição do solo.':value==='Poda'?'Anote podas e manutenção.':value==='Colheita'?'Registre quantidade e unidade colhidas.':value==='Perda'?'Registre perdas e suas causas.':'Anote observações importantes.'}</span></div>)}</div>
         <h2 className="subheading">Histórico de cuidados</h2>
-        {data.care.length ? <div className="record-list">{data.care.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={(plants.find(p=>p.id===c.plantId)?.name||'Plantio removido')+(c.notes?' · '+c.notes:'')}/>)}</div> : <p className="muted">Seus registros de rega, adubação, poda e colheita aparecerão aqui.</p>}
+        {data.care.length ? <div className="record-list">{data.care.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(c=><CareRecord key={c.id} record={c} plantName={plants.find(p=>p.id===c.plantId)?.name||'Plantio removido'} onEdit={editCare} onDelete={deleteCare}/>)}</div> : <p className="muted">Seus registros de rega, adubação, poda, colheita e perdas aparecerão aqui.</p>}
       </section>}
       {tab === 'Calendário' && <section><PageTitle eyebrow="ORGANIZAÇÃO" title="Calendário" subtitle="Planeje os próximos cuidados e tarefas."/>
         <button className="primary-button full-button" onClick={()=>openTask()}><CalendarPlus size={17}/> Adicionar tarefa</button>
@@ -431,18 +405,18 @@ export default function App() {
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
         <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
         <div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações diárias</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)}/></label><p className="muted">O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
-        <div className="detail-note"><b>Backup dos seus dados</b><p>Seus plantios, fotos, cuidados, tarefas, diário, gastos, receitas e planejamentos de produção contínua ficam armazenados neste aparelho. Exporte uma cópia para guardar em outro local.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label className="settings-label">Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar.</p></div>
+        <div className="detail-note"><b>Backup dos seus dados</b><p>Seus plantios, fotos, cuidados, colheitas, perdas, tarefas, diário, gastos, receitas e planejamentos de produção contínua ficam armazenados neste aparelho. Exporte uma cópia para guardar em outro local.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label className="settings-label">Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar.</p></div>
         <div className="detail-note"><b>Privacidade e dados</b><p>Consulte como o Meu Plantio utiliza e armazena as informações inseridas no aplicativo.</p><button className="secondary-button full-button" onClick={()=>setTab('Privacidade')}>Ler Política de Privacidade</button><p className="muted">Você também pode apagar todos os dados armazenados localmente neste aparelho.</p><button className="danger-button" onClick={deleteAllLocalData}><Trash2 size={16}/> Apagar todos os meus dados</button></div>
         <button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
-      {tab === 'Privacidade' && <section><PageTitle eyebrow="SEUS DADOS" title="Política de Privacidade" subtitle="Meu Plantio — válida a partir de 22 de dezembro de 2026."/>
+      {tab === 'Privacidade' && <section><PageTitle eyebrow="SEUS DADOS" title="Política de Privacidade" subtitle="Meu Plantio — atualizada em 28 de dezembro de 2026."/>
         <div className="detail-note"><b>1. Quem é responsável</b><p>Esta política se aplica ao aplicativo Meu Plantio. O canal de atendimento e solicitações sobre privacidade é a página de suporte do projeto no GitHub: github.com/marcelateixeira415-gif/meu-plantio/issues.</p></div>
-        <div className="detail-note"><b>2. Quais informações são usadas</b><p>O aplicativo permite que você registre nome e variedade dos cultivos, datas, locais, observações, fotos, tarefas, registros de cuidados, diário, despesas, receitas e planejamentos de produção contínua. Esses dados são inseridos por você e ficam armazenados localmente no espaço de dados do aplicativo no aparelho.</p></div>
+        <div className="detail-note"><b>2. Quais informações são usadas</b><p>O aplicativo permite que você registre nome e variedade dos cultivos, datas, locais, observações, fotos, tarefas, registros de cuidados, colheitas e perdas, diário, despesas, receitas e planejamentos de produção contínua. Esses dados são inseridos por você e ficam armazenados localmente no espaço de dados do aplicativo no aparelho.</p></div>
         <div className="detail-note"><b>3. Como os dados são utilizados</b><p>As informações são utilizadas para exibir e organizar seus plantios, calendário, lembretes e controles pessoais. O aplicativo não exige criação de conta e não oferece sincronização em nuvem. O projeto não utiliza anúncios nem ferramentas de análise de uso integradas ao aplicativo.</p></div>
         <div className="detail-note"><b>4. Compartilhamento, fotos e notificações</b><p>O aplicativo não envia seus registros para um servidor próprio. Ao exportar um backup, você escolhe no seletor de compartilhamento do Android onde salvar ou com quem compartilhar o arquivo. Fotos escolhidas por você são processadas no aparelho e guardadas junto aos registros. As notificações são locais e só são ativadas se você conceder permissão.</p><p>O aplicativo pode apresentar links para fontes externas de informação. Ao abrir um link, você sai do ambiente do aplicativo e passa a estar sujeito às práticas do site visitado.</p></div>
         <div className="detail-note"><b>5. Armazenamento, segurança e retenção</b><p>Os registros permanecem no armazenamento local do aplicativo até que você os exclua, apague os dados do aplicativo ou desinstale o app. Não existe cópia remota mantida pelo Meu Plantio. Como o armazenamento é local, proteja o aparelho e mantenha backups em local seguro. A segurança de arquivos exportados depende do local e do serviço escolhido por você.</p></div>
         <div className="detail-note"><b>6. Seus controles e exclusão</b><p>Você pode exportar e restaurar uma cópia em Configurações. A opção “Apagar todos os meus dados” remove os registros locais do aplicativo e cancela os lembretes pendentes. A exclusão não apaga cópias de backup que você tenha salvo ou compartilhado fora do aplicativo; essas cópias devem ser excluídas diretamente do local onde foram guardadas.</p></div>
         <div className="detail-note"><b>7. Crianças e adolescentes</b><p>O Meu Plantio não solicita dados pessoais para criar uma conta. Se um responsável identificar que informações foram compartilhadas voluntariamente em um canal externo de suporte, poderá solicitar orientação pelo canal de contato indicado nesta política.</p></div>
-        <div className="detail-note"><b>8. Alterações e contato</b><p>Esta política poderá ser atualizada para refletir mudanças no aplicativo. A versão vigente ficará disponível nesta tela e na página pública do projeto. Para dúvidas ou solicitações relacionadas à privacidade, use github.com/marcelateixeira415-gif/meu-plantio/issues.</p><p className="muted">Versão 1.0 · Atualizada em 22 de dezembro de 2026.</p><p><a href="https://github.com/marcelateixeira415-gif/meu-plantio/blob/main/public/politica-de-privacidade.html" target="_blank" rel="noopener noreferrer">Abrir a versão pública desta política</a></p></div>
+        <div className="detail-note"><b>8. Alterações e contato</b><p>Esta política poderá ser atualizada para refletir mudanças no aplicativo. A versão vigente ficará disponível nesta tela e na página pública do projeto. Para dúvidas ou solicitações relacionadas à privacidade, use github.com/marcelateixeira415-gif/meu-plantio/issues.</p><p className="muted">Versão 1.2 · Atualizada em 28 de dezembro de 2026.</p><p><a href="https://github.com/marcelateixeira415-gif/meu-plantio/blob/main/public/politica-de-privacidade.html" target="_blank" rel="noopener noreferrer">Abrir a versão pública desta política</a></p></div>
         <button className="primary-button full-button" onClick={()=>setTab('Configurações')}>Voltar às configurações</button></section>}
       {tab === 'Apoiar o projeto' && <SupportProject/>}
     </main>
@@ -454,23 +428,25 @@ export default function App() {
       <label>Nome da planta<input required autoFocus placeholder="Ex.: Tomate" value={plantForm.name} onChange={e=>setPlantForm({...plantForm,name:e.target.value})}/></label>
       <label>Variedade<input placeholder="Ex.: Cereja" value={plantForm.variety} onChange={e=>setPlantForm({...plantForm,variety:e.target.value})}/></label>
       <label>Como você plantou?
-        <select required value={plantForm.plantingMode || ''} onChange={e=>setPlantForm({...plantForm,plantingMode:e.target.value,sowingDate:e.target.value==='seedling'?(plantForm.sowingDate||plantForm.plantedAt):''})}>
-          <option value="">Selecione uma opção</option><option value="direct">Semeadura direta no local definitivo</option><option value="seedling">Muda produzida em sementeira e transplantada</option><option value="other">Outro método (maniva, estaca, divisão etc.)</option>
+        <select required value={plantForm.plantingMode || ''} onChange={e=>setPlantForm({...plantForm,plantingMode:e.target.value,phase:defaultPhase(e.target.value),plantedAt:e.target.value==='seedling'&&plantForm.plantingMode==='nursery'?todayISO():plantForm.plantedAt,sowingDate:e.target.value==='seedling'?(plantForm.sowingDate||(plantForm.plantingMode==='nursery'?plantForm.plantedAt:'')):''})}>
+          <option value="">Selecione uma opção</option><option value="direct">Semeadura direta no local definitivo</option><option value="nursery">Sementeira / muda ainda não transplantada</option><option value="seedling">Muda já transplantada para o local definitivo</option><option value="other">Outro método (maniva, estaca, divisão etc.)</option>
         </select>
       </label>
-      {plantForm.plantingMode === 'seedling' && <label>Data em que semeou na sementeira<input type="date" value={plantForm.sowingDate || ''} onChange={e=>setPlantForm({...plantForm,sowingDate:e.target.value})}/><small>Preencha para calcular germinação e previsão de transplantio. A data do plantio abaixo será a ida da muda ao local definitivo.</small></label>}
-      <label>{plantForm.plantingMode === 'seedling' ? 'Data do transplantio para o local definitivo' : 'Data da semeadura/plantio'}<input required type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
+      {plantForm.plantingMode === 'seedling' && <label>Data em que semeou na sementeira<input type="date" value={plantForm.sowingDate || ''} onChange={e=>setPlantForm({...plantForm,sowingDate:e.target.value})}/><small>Opcional. Informe a data original da semeadura, se souber. A data do plantio abaixo será a ida da muda ao local definitivo.</small></label>}
+      <label>Fase atual da planta<select required value={plantForm.phase||'unknown'} onChange={e=>setPlantForm({...plantForm,phase:e.target.value})}>{phases.filter(([key])=>key!=='seed'||['direct','nursery'].includes(plantForm.plantingMode)).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><small>Atualize a fase quando o cultivo avançar. As tarefas automáticas são ajustadas à fase informada.</small></label>
+      <label>{plantForm.plantingMode === 'seedling' ? 'Data do transplantio para o local definitivo' : plantForm.plantingMode==='nursery'?'Data da semeadura ou início da muda':'Data da semeadura/plantio'}<input required type="date" value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
       <label>Local do plantio<input placeholder="Ex.: Canteiro do quintal" value={plantForm.location} onChange={e=>setPlantForm({...plantForm,location:e.target.value})}/></label>
       <label>Foto do plantio<input type="file" accept="image/*" capture="environment" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const photo=await compressPlantPhoto(file);setPlantForm(prev=>({...prev,photo}))}catch{window.alert('Não foi possível carregar esta foto. Tente outra imagem.')}}}/></label>
       {plantForm.photo && <div style={{display:'grid',gap:8}}><img src={plantForm.photo} alt="Prévia da foto do plantio" style={{width:'100%',maxHeight:180,objectFit:'cover',borderRadius:14}}/><button type="button" className="secondary-button" onClick={()=>setPlantForm(prev=>({...prev,photo:''}))}>Remover foto</button></div>}
-      <div className="form-two"><label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label><label>Previsão de colheita (dias)<input type="number" min="1" max="500" value={plantForm.harvestDays} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value})}/></label></div>
+      <div className="form-two"><label>Intervalo de rega (dias)<input type="number" min="1" max="60" value={plantForm.wateringDays} onChange={e=>setPlantForm({...plantForm,wateringDays:e.target.value})}/></label><label>Previsão de colheita (dias desde o plantio)<input type="number" min="1" max="36500" placeholder="Opcional" value={plantForm.harvestDays} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value,harvestDaysSource:e.target.value?'manual':'auto'})}/><small>Deixe em branco para usar uma referência da biblioteca, quando houver um prazo em dias com marco confirmado.</small></label></div>
       <label>Observações<textarea rows="3" placeholder="Anote detalhes do plantio..." value={plantForm.notes} onChange={e=>setPlantForm({...plantForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit"><Check size={18}/> Salvar plantio</button>
     </form></Modal>}
-    {modal==='care' && <Modal title="Registrar cuidado" eyebrow="HISTÓRICO" onClose={()=>setModal('')}><form onSubmit={saveCare}>
+    {modal==='care' && <Modal title={editingCareId!=null?'Editar registro':careForm.type==='Colheita'?'Registrar colheita':careForm.type==='Perda'?'Registrar perda':'Registrar cuidado'} eyebrow="HISTÓRICO" onClose={()=>setModal('')}><form onSubmit={saveCare}>
       <label>Planta<select required value={careForm.plantId} onChange={e=>setCareForm({...careForm,plantId:e.target.value})}><option value="">Selecione uma planta</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <label>Tipo de cuidado<select value={careForm.type} onChange={e=>setCareForm({...careForm,type:e.target.value})}>{careTypes.map(t=><option key={t.value}>{t.value}</option>)}</select></label>
-      <label>Data<input type="date" value={careForm.date} onChange={e=>setCareForm({...careForm,date:e.target.value})}/></label>
+      <label>Tipo de cuidado<select disabled={editingCareId!=null} value={careForm.type} onChange={e=>setCareForm({...careForm,type:e.target.value,quantity:'',unit:e.target.value==='Perda'?'unidades':'kg',reason:''})}>{careTypes.map(t=><option key={t.value}>{t.value}</option>)}</select></label>
+      {['Colheita','Perda'].includes(careForm.type)&&<><div className="form-two"><label>Quantidade {careForm.type==='Colheita'?'colhida':'perdida'}<input required type="number" min="0.001" step="0.001" value={careForm.quantity} onChange={e=>setCareForm({...careForm,quantity:e.target.value})}/></label><label>Unidade<select required value={careForm.unit} onChange={e=>setCareForm({...careForm,unit:e.target.value})}>{units.map(unit=><option key={unit}>{unit}</option>)}</select></label></div>{careForm.type==='Perda'&&<label>Motivo da perda<select required value={careForm.reason} onChange={e=>setCareForm({...careForm,reason:e.target.value})}><option value="">Selecione o motivo</option>{lossReasons.map(reason=><option key={reason}>{reason}</option>)}</select></label>}</>}
+      <label>Data<input required type="date" max={todayISO()} value={careForm.date} onChange={e=>setCareForm({...careForm,date:e.target.value})}/></label>
       <label>Observações<textarea rows="3" placeholder="O que foi feito?" value={careForm.notes} onChange={e=>setCareForm({...careForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit" disabled={!careForm.plantId}><Check size={18}/> Salvar registro</button>
     </form></Modal>}
@@ -539,36 +515,51 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
 }
 
 function PageTitle({eyebrow,title,subtitle}) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div> }
-function Home({plants,tasks,overdue,onGo,onAdd,onTask,onOpen}) {
+function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onOpen}) {
   const next = [...overdue,...tasks].slice(0,3)
   return <>
     <section className="welcome"><div><span className="eyebrow">{new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</span><h1>Olá! Como está<br/>sua plantação?</h1><p>Um pouquinho de cuidado faz tudo crescer.</p></div><div className="sun-art"><Sun size={34}/><span>☘</span></div></section>
     <section className="stats"><div className="stat-card"><span className="stat-icon green"><Sprout size={18}/></span><strong>{plants.filter(p=>p.status!=='Finalizado').length}</strong><small>Plantios ativos</small></div><div className="stat-card"><span className="stat-icon blue"><Droplets size={18}/></span><strong>{tasks.length+overdue.length}</strong><small>Tarefas para hoje</small></div></section>
     <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Seus plantios</h2></div><button className="text-button" onClick={()=>onGo('Plantios')}>Ver todos <ChevronRight size={16}/></button></div>
-    {plants.length?<div className="plant-list">{plants.filter(p=>p.status!=='Finalizado').slice(0,3).map(p=><PlantCard key={p.id} plant={p} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
+    {plants.length?<div className="plant-list">{plants.filter(p=>p.status!=='Finalizado').slice(0,3).map(p=><PlantCard key={p.id} plant={p} guide={findGuide(guides,p)} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
     <section className="tip"><div className="tip-icon"><Sun size={20}/></div><div><b>Dica do dia</b><p>Observe suas plantas diariamente. Folhas, solo e iluminação ajudam a identificar o que elas precisam.</p></div></section>
     <div className="section-heading task-heading"><div><span className="eyebrow">ORGANIZAÇÃO</span><h2>Cuidados próximos</h2></div><button className="text-button" onClick={()=>onGo('Calendário')}>Agenda <ChevronRight size={16}/></button></div>
     {next.length?next.map(t=><TaskRow key={t.id} task={t} plantName="Tarefa" onToggle={onTask}/>):<p className="muted">Nenhuma tarefa pendente para hoje. Você pode organizar sua rotina na agenda.</p>}
   </>
 }
-function PlantCard({plant,onOpen,onWater}) {
-  const nextHarvest = plant.plantedAt && plant.harvestDays ? plusDays(plant.plantedAt,plant.harvestDays) : null
+function PlantCard({plant,guide,onOpen,onWater}) {
+  const nextHarvest = plant.lastHarvest||phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
   return <article className="plant-card" onClick={onOpen} role="button" tabIndex="0" onKeyDown={e=>(e.key==='Enter'||e.key===' ')&&(e.preventDefault(),onOpen?.())}>
-    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> Colheita estimada: {formatDate(nextHarvest)}</small>}</div>
+    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> Colheita estimada: {formatDate(nextHarvest)}</small>}</div>
     {onWater&&<button className="plant-action" aria-label={"Registrar cuidado de "+plant.name} title="Registrar cuidado" onClick={e=>{e.stopPropagation();onWater()}}><Droplets size={17}/></button>}
   </article>
 }
-function PlantDetails({plant,care,diary,tasks,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone}) {
-  const harvest = plusDays(plant.plantedAt,plant.harvestDays||90)
+function PlantDetails({plant,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone}) {
+  const harvest = phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
+  const harvests=care.filter(c=>c.type==='Colheita'), losses=care.filter(c=>c.type==='Perda')
   return <section><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
-    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{plant.status||'Ativo'}</span></div>
-    <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button></div>
-    <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div><div><small>Colheita estimada</small><b>{formatDate(harvest)}</b></div><div><small>Intervalo de rega</small><b>{wateringIntervalText(plant.wateringDays)}</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
+    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span></div>
+    <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button><button onClick={onHarvest}><Apple size={16}/> Colheita</button><button onClick={onLoss}><AlertTriangle size={16}/> Perdas</button></div>
+    <div className="detail-grid"><div><small>Data do plantio</small><b>{formatDate(plant.plantedAt)}</b></div><div><small>{plant.lastHarvest?'Última colheita':'Colheita estimada'}</small><b>{formatDate(plant.lastHarvest||harvest)}</b></div><div><small>Intervalo de rega</small><b>{wateringIntervalText(plant.wateringDays)}</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
     {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
+    <ProductionHistory title="Colheitas" records={harvests} onAdd={onHarvest} onEdit={onEditCare} onDelete={onDeleteCare}/>
+    <ProductionHistory title="Perdas" records={losses} onAdd={onLoss} onEdit={onEditCare} onDelete={onDeleteCare}/>
     <h2 className="subheading">Tarefas deste plantio</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} onToggle={onTaskDone}/>):<p className="muted">Nenhuma tarefa cadastrada.</p>}
-    <h2 className="subheading">Histórico de cuidados</h2>{care.length?care.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={c.notes}/>):<p className="muted">Nenhum cuidado registrado ainda.</p>}
+    <h2 className="subheading">Histórico de cuidados</h2>{care.some(c=>!['Colheita','Perda'].includes(c.type))?care.filter(c=>!['Colheita','Perda'].includes(c.type)).slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={c.notes}/>):<p className="muted">Nenhum cuidado registrado ainda.</p>}
     <h2 className="subheading">Diário</h2>{diary.length?diary.map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)}</span><b>{d.title||'Anotação'}</b><p>{d.notes}</p></article>):<p className="muted">Nenhuma anotação para esta planta.</p>}
     <button className="danger-button" onClick={onDelete}><Trash2 size={16}/> Excluir plantio</button>
+  </section>
+}
+function CareRecord({record,plantName,onEdit,onDelete}) {
+  const detailed=['Colheita','Perda'].includes(record.type)
+  const description=[plantName, recordDescription(record)].filter(Boolean).join(' · ')
+  return <article className="record-row"><span className="record-icon">{record.type==='Perda'?<AlertTriangle size={17}/>:record.type==='Colheita'?<Apple size={17}/>:<Leaf size={17}/>}</span><div className="care-record-content"><b>{record.type}</b><small>{formatDate(record.date)}</small>{description&&<p>{description}</p>}</div>{detailed&&<div className="care-record-actions"><button className="mini-action" aria-label={'Editar '+record.type.toLowerCase()} onClick={()=>onEdit(record)}><Pencil size={15}/></button><button className="mini-action" aria-label={'Excluir '+record.type.toLowerCase()} onClick={()=>onDelete(record)}><Trash2 size={15}/></button></div>}</article>
+}
+function ProductionHistory({title,records,onAdd,onEdit,onDelete}) {
+  const totals=totalsByUnit(records)
+  return <section><div className="section-heading production-history-heading"><h2 className="subheading">{title}</h2><button className="text-button" onClick={onAdd}><Plus size={15}/> Registrar</button></div>
+    {totals.length>0&&<div className="production-totals">{totals.map(({unit,quantity})=><div key={unit}><small>Total em {unit}</small><b>{new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3}).format(quantity)} {unit}</b></div>)}</div>}
+    {records.length?<div className="record-list">{records.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(record=><CareRecord key={record.id} record={record} onEdit={onEdit} onDelete={onDelete}/>)}</div>:<p className="muted">Nenhum registro ainda.</p>}
   </section>
 }
 function TaskSection({title,tasks,plants,onToggle,onRemove,overdue}) { return <div className="task-section"><h2 className="subheading">{title} {tasks.length>0&&<span>{tasks.length}</span>}</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} plantName={plants.find(p=>p.id===t.plantId)?.name} onToggle={onToggle} onRemove={onRemove} overdue={overdue}/>):<p className="muted">Nenhuma tarefa nesta seção.</p>}</div> }

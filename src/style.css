@@ -393,3 +393,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .care-grid b { color:#e5eee6; }
 :root[data-theme="dark"] .care-grid span { color:var(--dark-muted); }
 :root[data-theme="dark"] .app-shell { border-color:#34483a; }
+
+/* Colheitas e perdas: totais separados por unidade e registros editáveis. */
+.production-history-heading{margin-top:24px;margin-bottom:10px;align-items:center}
+.production-history-heading .subheading{margin:0}
+.production-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.production-totals div{display:grid;gap:4px;padding:12px;border-radius:13px;background:#edf4eb;color:#28583a}
+.production-totals small{font-size:12px}
+.production-totals b{font-size:16px;overflow-wrap:anywhere}
+.care-record-content{flex:1;min-width:0}
+.record-row .care-record-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.care-record-actions .mini-action{height:32px;width:32px;flex:0 0 32px}
+:root[data-theme="dark"] .production-totals div{background:#2c4534;color:#e5eee6}
