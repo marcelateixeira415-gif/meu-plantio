@@ -591,3 +591,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .finance-page .finance-summary .finance-result{background:#28583a;color:#fff}
 :root[data-theme="dark"] .finance-page .finance-summary .finance-result.negative{background:#783b32}
 :root[data-theme="dark"] .finance-page .finance-summary .finance-result.neutral{background:#43534b}
+
+/* Planejamento de produção — gestão de lotes */
+.production-page .production-help{border-radius:6px}
+.production-page .production-help summary{cursor:pointer;font-size:14px;font-weight:700;padding:4px 0}
+.production-page .primary-button{background:#183d30;border-radius:6px;min-height:48px;font-size:15px}
+.production-page .production-form,.production-page .production-plan-card{border-radius:6px;box-shadow:none}
+.production-page .production-form input,.production-page .production-form select,.production-page .production-form textarea{border-radius:6px;min-height:48px}
+.production-page .production-plan-title b{font-size:19px}
+.production-page .production-plan-title span,.production-page .production-meta,.production-page .production-lot-info span{font-size:13px;color:#53645a}
+.production-page .production-icon,.production-page .production-lot-number,.production-page .production-status{border-radius:4px}
+.production-page .production-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.production-page .production-counts span{background:#edf4eb;color:#28583a;padding:12px 8px;border-radius:4px;font-weight:700}
+.production-page .production-lot{padding:14px 0;border-color:#dbe3dc}
+.production-page .production-lot-info b{font-size:14px}
+.production-page .production-linked{border-radius:4px;padding:10px}
+.production-page .production-actions button{border-radius:6px;min-height:44px;font-size:13px}
+.production-page .mini-action{width:44px;height:44px;border-radius:6px}
+.production-page .detail-note,.production-page .empty{border-radius:6px}
+:root[data-theme="dark"] .production-page .production-plan-title span,:root[data-theme="dark"] .production-page .production-meta,:root[data-theme="dark"] .production-page .production-lot-info span{color:#c2d1c5}
+:root[data-theme="dark"] .production-page .production-counts span{background:#2c4534;color:#e5eee6}
+:root[data-theme="dark"] .production-page .production-lot{border-color:#405746}
+:root[data-theme="dark"] .production-page .primary-button{background:#28583a;color:#fff}
