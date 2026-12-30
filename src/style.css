@@ -613,3 +613,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .production-page .production-counts span{background:#2c4534;color:#e5eee6}
 :root[data-theme="dark"] .production-page .production-lot{border-color:#405746}
 :root[data-theme="dark"] .production-page .primary-button{background:#28583a;color:#fff}
+
+/* Diário — registros de campo */
+.diary-page .primary-button{background:#183d30;color:#fff;border-radius:6px;min-height:48px;font-size:15px}
+.diary-page .record-list{gap:0;margin-top:12px}
+.diary-page .diary-card{border:0;border-bottom:1px solid #dbe3dc;border-radius:0;background:transparent;padding:16px 2px;box-shadow:none;min-width:0}
+.diary-page .diary-card .eyebrow{font-size:12px;color:#53645a;letter-spacing:0;text-transform:none}
+.diary-page .diary-card b{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.diary-page .diary-card p{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.diary-page .empty{border-radius:6px}
+:root[data-theme="dark"] .diary-page .primary-button{background:#28583a}
+:root[data-theme="dark"] .diary-page .diary-card{background:transparent;border-color:#405746}
+:root[data-theme="dark"] .diary-page .diary-card .eyebrow{color:#c2d1c5}
