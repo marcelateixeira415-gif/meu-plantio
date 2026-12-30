@@ -1,7 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { cultivos, categoriasCultivo } from './data/cultivos'
-import { perfisCultivo } from './data/perfisCultivo'
-import { fontesTecnicas } from './data/fontesTecnicas'
 import { loadPlanilhaCultivos } from './data/planilhaCultivos'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Capacitor } from '@capacitor/core'
@@ -14,10 +11,6 @@ import { phases, phaseOf, phaseLabel, defaultPhase, propagationMethods, propagat
 import { buildCalendarNotifications, replaceCalendarNotifications, completeCalendarTask, canRescheduleTask, suggestRescheduling, applyRescheduling } from './calendar.js'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
-const bibliotecaCultivos = cultivos.map(item => {
-  const perfil = perfisCultivo[item.id]
-  return { ...item, ...(perfil || {}), sources: (perfil?.sourceIds || []).map(id => fontesTecnicas[id]).filter(Boolean) }
-})
 import {
   Sprout, Plus, Sun, Droplets, Leaf, CalendarDays, Search, ChevronRight,
   X, Check, Flower2, Shovel, Pencil, Trash2, BookOpen, Clock3,
@@ -458,7 +451,7 @@ export default function App() {
       </section>}
       {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Veja quanto cada cultivo custou, quanto rendeu e o resultado."/>
       {(() => { const expenses=data.expenses||[], revenues=data.revenues||[]; const totalCost=expenses.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalRevenue=revenues.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalResult=totalRevenue-totalCost; const byPlant=plants.map(plant=>{const cost=expenses.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);const revenue=revenues.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);return {plant,cost,revenue,result:revenue-cost}}).filter(x=>x.cost||x.revenue);const generalCost=expenses.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);const generalRevenue=revenues.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);return <><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney(totalCost)}</b></div><div><small>Receitas</small><b>{formatMoney(totalRevenue)}</b></div><div><small>Resultado geral</small><b>{formatMoney(totalResult)}</b></div></div><p className="muted">Resultado = receitas menos gastos registrados. Lançamentos gerais também entram no resultado geral.</p><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Resultado por cultivo</h2>{byPlant.length?byPlant.map(item=><article className="record-row" key={item.plant.id}><span className="record-icon"><Sprout size={17}/></span><div><b>{item.plant.name}</b><small>Gastos: {formatMoney(item.cost)} · Receitas: {formatMoney(item.revenue)}</small><p><strong>Resultado: {formatMoney(item.result)}</strong>{item.revenue>0?' · Margem: '+(item.result/item.revenue*100).toFixed(1).replace('.',',')+'%':''}</p></div></article>):<p className="muted">Associe gastos e receitas a um plantio para acompanhar o resultado de cada cultivo.</p>}{(generalCost||generalRevenue)>0&&<p className="muted">Lançamentos gerais (sem plantio): gastos {formatMoney(generalCost)} · receitas {formatMoney(generalRevenue)} · resultado {formatMoney(generalRevenue-generalCost)}.</p>}<h2 className="subheading">Gastos registrados</h2>{expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)} onEdit={()=>editExpense(item)} onDelete={()=>deleteExpense(item.id)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{revenues.length?revenues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')} onEdit={()=>editRevenue(item)} onDelete={()=>deleteRevenue(item.id)}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</>})()}</section>}
-      {tab === 'Biblioteca' && <CultivationLibrary query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
+      {tab === 'Biblioteca' && <CultivationLibrary guides={cropGuides} ready={guidesReady} query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
       {tab === 'Produção contínua' && <ProductionPlanning plans={data.productionPlans || []} plants={plants} tasks={data.tasks} care={data.care} cropGuides={cropGuides} onSave={plan=>setData(prev=>updateProductionPlans(prev,[plan,...(prev.productionPlans||[])]))} onUpdate={plans=>setData(prev=>updateProductionPlans(prev,plans))} onRegisterLot={registerProductionLot} onOpenPlant={openPlant}/>}
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
         <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
@@ -518,7 +511,7 @@ export default function App() {
         <div className="form-two"><label>Prazo estimado<input type="number" min="1" max={plantForm.harvestDurationUnit==='years'?100:plantForm.harvestDurationUnit==='months'?1200:36500} step="1" placeholder="Opcional" value={plantForm.harvestDays||''} onChange={e=>setPlantForm({...plantForm,harvestDays:e.target.value,harvestDaysSource:e.target.value?'manual':'auto'})}/></label><label>Unidade do prazo<select value={plantForm.harvestDurationUnit||'days'} onChange={e=>setPlantForm({...plantForm,harvestDurationUnit:e.target.value,harvestDaysSource:plantForm.harvestDays?'manual':'auto'})}>{durationUnits.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
         {plantForm.harvestDays&&<AnchorField label="Contar o prazo de colheita a partir de" value={plantForm.harvestAnchor} onChange={harvestAnchor=>setPlantForm({...plantForm,harvestAnchor,harvestDaysSource:'manual'})} plant={plantForm}/>}
         {harvestForecast(plantForm,formGuide)&&<p className="muted">Colheita estimada: {formatDate(harvestForecast(plantForm,formGuide))}.</p>}
-        {formGuide?.harvest&&<p className="muted">Referência da biblioteca ({formGuide.name}): {formGuide.harvest}. Marco: {formGuide.harvestAnchor||'Não confirmado'}.</p>}
+        {formGuide?.harvest&&<p className="muted">Referência da biblioteca ({formGuide.name}): {formGuide.harvest}. Marco: {formGuide.harvestAnchor||'Não confirmado'}. {formGuide.calendar&&!formGuide.calendar.harvest?'O prazo é informativo; defina manualmente a previsão do seu plantio.':''}</p>}
         <p className="muted">Deixe em branco se não souber. Só será usada uma data automática quando a referência tiver unidade e marco de início claros.</p>
         {!plantForm.harvestDays&&harvestForecastAnchor(plantForm,formGuide)&&!resolveHarvestAnchorDate(plantForm,harvestForecastAnchor(plantForm,formGuide))&&<p className="muted">A referência aguarda a data de {harvestAnchorLabel(harvestForecastAnchor(plantForm,formGuide)).toLowerCase()} para calcular a colheita.</p>}
 
@@ -568,27 +561,17 @@ export default function App() {
 }
 
 
-function CultivationLibrary({query,setQuery,category,setCategory}) {
-  const [items, setItems] = useState([])
-  const [loadError, setLoadError] = useState(false)
-  useEffect(() => {
-    let active = true
-    loadPlanilhaCultivos().then(rows => {
-      if (active) setItems(rows.map((row,index) => ({
-        ...row,
-        id: String(index + 1) + '-' + row.name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),
-        category: row.group
-      })))
-    }).catch(() => { if (active) setLoadError(true) })
-    return () => { active = false }
-  }, [])
+function CultivationLibrary({guides,ready,query,setQuery,category,setCategory}) {
+  const items=useMemo(()=>guides.map((row,index)=>({...row,id:String(index+1),category:row.group})),[guides])
+  const loadError=ready&&!items.length
   const categories = [...new Set(items.map(item => item.category).filter(Boolean))]
   const filtered = items.filter(item => {
-    const matchesText = (item.name+' '+item.plantingMethod+' '+item.notes).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
+    const fold=value=>String(value).toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    const matchesText = fold(item.name+' '+item.plantingMethod+' '+item.notes).includes(fold(query))
     return matchesText && (category === 'Todas' || item.category === category)
   })
   return <section>
-    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Consulte os dados de plantio da sua planilha."/>
+    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Consulte referências de cultivo e os prazos disponíveis para seu calendário."/>
     <div className="library-summary"><div><strong>{items.length || '—'}</strong><span>cultivos cadastrados</span></div><div><strong>{categories.length || '—'}</strong><span>grupos de cultivo</span></div></div>
     <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo ou observação..."/></label>
     <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas</option>{categories.map(item=><option key={item}>{item}</option>)}</select></label>
@@ -601,14 +584,17 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
       <p><strong>Muda vai para o canteiro:</strong> {item.transplant || 'Não informado'}</p>
       <p><strong>Tempo até colher:</strong> {item.harvest || 'Não informado'}</p>
       <p><strong>Contagem da colheita:</strong> {item.harvestAnchor || 'Marco não informado'}</p>
-      <p><strong>Referência de rega:</strong> {item.watering || 'Observar a umidade do solo'}</p>
+      <p><strong>Frequência indicativa de verificação do solo:</strong> {item.watering || 'Observar a umidade do solo'}</p>
       {item.wateringGuidance && <p><strong>Como verificar a rega:</strong> {item.wateringGuidance}</p>}
       {item.notes && <p><strong>Observações:</strong> {item.notes}</p>}
+      <p><strong>Calendário:</strong> {item.reviewNote}</p>
+      {item.calendar?.germination&&<p><strong>Germinação:</strong> verificação indicativa apenas para semeadura confirmada.</p>}
+      {item.sourceStatus==='geral'&&<p className="muted">Referência geral de hortas; os valores individuais ainda precisam de confirmação.</p>}
       {item.sources && <p><strong>Para saber mais:</strong> {item.sources.split(/\r?\n|;\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\/\/[^\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">Consultar referência {index+1}</a> : <span key={index}>{source}</span> })}</p>}
-      {!item.sources && <p><strong>Referência:</strong> Ainda não temos uma orientação específica confirmada para este cultivo.</p>}
+      {!item.sources && <p><strong>Referência:</strong> Sem referência específica confirmada. Os valores originais são apenas indicativos.</p>}
     </div></article>)}</div>
     {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
-    <p className="muted library-note">Os dados e a grafia foram preservados da planilha. A frequência indicada serve para verificar a umidade do solo; regue somente quando necessário. Os prazos são referências e podem variar conforme as condições do cultivo.</p>
+    <p className="muted library-note">Os prazos marcados com asterisco são referências indicativas e não são usados automaticamente. A frequência de rega é uma verificação da umidade, não uma ordem para regar. Os prazos variam conforme cultivar, clima e manejo.</p>
   </section>
 }
 
