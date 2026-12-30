@@ -78,6 +78,17 @@ function populationSummary(plant,care) {
   return {deaths,replacements,alive:total==null?null:total-deaths,rate:total>0?100*(total-deaths)/total:null}
 }
 
+function reconcilePopulation(data) {
+  const plants=data.plants.map(p=>{
+    const pop=populationSummary(p,data.care)
+    if(pop.alive===0&&pop.deaths>0&&(!p.populationLost||p.status!=='Finalizado')) return {...p,status:'Finalizado',populationLost:true,phaseBeforeLoss:p.phase}
+    if(p.populationLost&&pop.alive>0) return {...p,status:'Ativo',populationLost:false,phase:p.phaseBeforeLoss||'growth'}
+    return p
+  })
+  const lost=new Set(plants.filter(p=>p.populationLost).map(p=>String(p.id)))
+  return {...data,plants,tasks:data.tasks.filter(t=>t.done||!lost.has(String(t.plantId)))}
+}
+
 const emptyPlant = () => ({ initialQuantity:'', populationUnit:'mudas', germinatedQuantity:'', establishedQuantity:'', name:'', variety:'', plantingMode:'', propagationMethod:'unknown', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', harvestDurationUnit:'days', harvestAnchor:'', fullProductionAmount:'', fullProductionUnit:'years', fullProductionAnchor:'', cycleType:'auto', recurringHarvestAmount:'', recurringHarvestUnit:'months', alreadyProducing:false, previousHarvestDate:'', phase:'unknown', notes:'', photo:'' })
 export default function App() {
   const [data, setData] = useState(loadData)
@@ -298,7 +309,7 @@ export default function App() {
       const patch={...plantForm,name:plantForm.name.trim(),status,phase,phaseSince:current && phaseOf(current)===phase ? current.phaseSince||todayISO() : todayISO(),...(type!=='perennial'?{alreadyProducing:false,previousHarvestDate:''}:{})}
       const plant=current?{...current,...patch}:{...patch,id:nextRecordId(prev.plants),createdAt:todayISO()}
       if(lotDraft&&!editingId&&!duplicating) return createProductionPlant(prev,lotDraft.planId,lotDraft.index,plant,todayISO())
-      return {...prev,plants:current?prev.plants.map(p=>p.id===current.id?plant:p):[plant,...prev.plants]}
+      return reconcilePopulation({...prev,plants:current?prev.plants.map(p=>p.id===current.id?plant:p):[plant,...prev.plants]})
     })
     setModal(''); setLotDraft(null); setTab(lot?'Produção contínua':editingId?'Detalhes':'Plantios')
   }
@@ -320,7 +331,7 @@ export default function App() {
     setModal('care')
   }
   const deleteCare = record => {
-    if (window.confirm('Excluir este registro?')) setData(prev=>deleteCareRecord(prev,record.id))
+    if (window.confirm('Excluir este registro?')) setData(prev=>reconcilePopulation(deleteCareRecord(prev,record.id)))
   }
   const saveCare = e => {
     e.preventDefault()
@@ -340,9 +351,9 @@ export default function App() {
       const record={...careForm, id:editingCareId??nextRecordId(prev.care), plantId:Number(careForm.plantId), createdAt:careForm.createdAt||Date.now()}
       if (detailed) record.quantity=quantity
       if(population) record.unit='unidades'
-      else { delete record.quantity; delete record.unit }
+      if(!detailed) { delete record.quantity; delete record.unit }
       if (record.type!=='Perda') delete record.reason
-      return applyCareRecord(prev,record,editingCareId)
+      return reconcilePopulation(applyCareRecord(prev,record,editingCareId))
     })
     setModal('')
   }
@@ -664,7 +675,7 @@ function PlantCard({plant,guide,onOpen,onWater}) {
   const produced=hasProduced(plant,guide)
   const nextHarvest = phaseOf(plant)==='finished'?null:produced?nextHarvestForecast(plant,guide):harvestForecast(plant,guide)
   return <article className="plant-card" onClick={onOpen} role="button" tabIndex="0" onKeyDown={e=>(e.key==='Enter'||e.key===' ')&&(e.preventDefault(),onOpen?.())}>
-    <div className="plant-emoji" aria-hidden="true"><Sprout size={24}/></div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}{perennial?' · Perene':''}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> {perennial?(produced?'Próxima colheita:':'Primeira colheita estimada:'):'Colheita estimada:'} {formatDate(nextHarvest)}</small>}</div>
+    <div className="plant-emoji" aria-hidden="true"><Sprout size={24}/></div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {plant.populationLost?'Plantio perdido':phaseLabel(plant)}{perennial?' · Perene':''}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> {perennial?(produced?'Próxima colheita:':'Primeira colheita estimada:'):'Colheita estimada:'} {formatDate(nextHarvest)}</small>}</div>
     {onWater&&<button className="plant-action" aria-label={"Registrar cuidado de "+plant.name} title="Registrar cuidado" onClick={e=>{e.stopPropagation();onWater()}}><Droplets size={17}/></button>}
   </article>
 }
@@ -683,7 +694,7 @@ function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,o
   const fullProduction=fullProductionForecast(plant,guide)
   const population=populationSummary(plant,care)
   return <section className="cultivation-detail-page"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
-    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:6,marginBottom:12}}/> : <div className="detail-emoji" aria-hidden="true"><Sprout size={30}/></div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
+    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:6,marginBottom:12}}/> : <div className="detail-emoji" aria-hidden="true"><Sprout size={30}/></div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{plant.populationLost?'Plantio perdido':phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
     <div className="detail-note"><b>Quantidade do plantio</b><div className="detail-grid"><div><small>Quantidade inicial</small><b>{plant.initialQuantity?`${plant.initialQuantity} ${plant.populationUnit||'unidades'}`:'Não informada'}</b></div>{plant.populationUnit==='sementes'&&<div><small>Germinadas</small><b>{plant.germinatedQuantity!==''&&plant.germinatedQuantity!=null?plant.germinatedQuantity:'Não informado'}</b></div>}<div><small>Plantas estabelecidas</small><b>{plant.establishedQuantity!==''&&plant.establishedQuantity!=null?plant.establishedQuantity:'Não informado'}</b></div></div><div className="detail-grid"><div><small>Plantas vivas estimadas</small><b>{population.alive??'Não informado'}</b></div><div><small>Mortes registradas</small><b>{population.deaths}</b></div><div><small>Reposições</small><b>{population.replacements}</b></div><div><small>Sobrevivência</small><b>{population.rate==null?'Não informada':population.rate.toFixed(1)+'%'}</b></div></div><div className="detail-actions"><button onClick={onEdit}>Atualizar quantidades</button><button onClick={onDeath}>Registrar morte</button><button onClick={onReplacement}>Repor mudas</button></div></div>
     {productionPlan&&<div className="detail-note"><b>Produção contínua · Lote {Number(plant.productionLotIndex)+1}</b><p>{productionPlan.cropName}</p><div className="production-actions"><button className="secondary-button" onClick={onOpenPlan}><CalendarDays size={16}/> Ver planejamento</button><button className="secondary-button" onClick={onUnlinkLot}>Desvincular lote</button></div></div>}
     <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button><button onClick={onHarvest}><Apple size={16}/> Colheita</button><button onClick={onLoss}><AlertTriangle size={16}/> Perdas</button></div>
