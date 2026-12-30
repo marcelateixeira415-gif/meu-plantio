@@ -25,7 +25,7 @@ export function nextWateringDate(p,tasks,care,today) {
 
 export function completeCalendarTask(data,id,today) {
   const task=data.tasks.find(t=>t.id===id)
-  if (!task||task.dismissed||task.dailyWatering&&(task.done||task.date>today)) return data
+  if (!task||task.dismissed||task.productionPlanTask||task.dailyWatering&&(task.done||task.date>today)) return data
   const next={...data,tasks:data.tasks.map(t=>t.id===id?{...t,done:!t.done,completedOn:t.done?undefined:today}:t)}
   if (!task.dailyWatering || data.care.some(c=>c.taskId===id)) return next
   const p=data.plants.find(p=>samePlant(task,p))
@@ -39,7 +39,7 @@ export function completeCalendarTask(data,id,today) {
 // A reminder is not a record of a care activity. Only pending tasks with an
 // existing active plant (or general tasks) can be rescheduled.
 export function canRescheduleTask(data,task) {
-  return Boolean(task && !task.done && !task.dismissed && validDate(task.date)
+  return Boolean(task && !task.done && !task.dismissed && !task.planPaused && validDate(task.date)
     && !data.care.some(c=>c.taskId===task.id)
     && (task.plantId==null || activePlant(data.plants.find(p=>samePlant(task,p)))))
 }
@@ -100,7 +100,7 @@ export function buildCalendarNotifications(data,time,now=new Date()) {
     if(start>last) group(start).watering.add(String(p.id))
   }
   for (const t of data.tasks) {
-    if(t.done||t.dismissed||t.dailyWatering||!validDate(t.date)||t.plantId!=null&&!active.has(String(t.plantId))) continue
+    if(t.done||t.dismissed||t.planPaused||t.dailyWatering||!validDate(t.date)||t.plantId!=null&&!active.has(String(t.plantId))) continue
     const date=[t.date,first].sort().at(-1)
     group(date).tasks.push(t.title||t.type||'Tarefa')
     if(t.date<first) group(date).overdue++

@@ -428,3 +428,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .reschedule-review{background:#263a2c;border-color:#3b5542;color:#b9dfc3}
 :root[data-theme="dark"] .reschedule-entry{border-color:#3b5542}
 :root[data-theme="dark"] .reschedule-entry small,:root[data-theme="dark"] .reschedule-history{color:#b1c2b4}
+
+.production-linked{display:grid;gap:4px;margin-top:6px;padding:9px;border-radius:10px;background:#f0f5eb;min-width:0}
+.production-linked strong{font-size:13px;overflow-wrap:anywhere}
+.production-linked .text-button{justify-self:start;padding:4px 0;min-height:30px}
+.production-lot:has(.production-linked){align-items:flex-start}
+:root[data-theme="dark"] .production-linked{background:#2c4534;color:#e5eee6}
