@@ -412,3 +412,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .cultivation-schedule{background:#263a2c;border-color:#3b5542;color:#e5eee6}
 .cultivation-schedule label.settings-check{display:flex;align-items:center;gap:10px;margin:0}
 .cultivation-schedule .settings-check input{width:20px;min-width:20px;height:20px;min-height:20px;flex:none;accent-color:#39764c}
+
+/* Reprogramação de lembretes, sem alterar o calendário agronômico. */
+.reschedule-review{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:12px 0;padding:8px 12px;border:1px solid #cbdcc9;border-radius:13px;background:#edf4eb;color:#39764c;font:700 14px system-ui}
+.task-reschedule{justify-self:start;padding:5px 0;min-height:30px;gap:5px}
+.reschedule-list{display:grid;gap:10px}
+.reschedule-entry{display:grid;gap:8px;border:1px solid #dce6d8;border-radius:14px;padding:12px;min-width:0}
+.reschedule-entry b{overflow-wrap:anywhere}
+.reschedule-entry small,.reschedule-history{font-size:12px;line-height:1.5;color:#647b66}
+.reschedule-history small{display:block;margin-top:4px}
+.reschedule-history summary{cursor:pointer}
+.modal .reschedule-checkbox{display:flex;align-items:center;gap:8px}
+.modal .reschedule-checkbox input{width:20px;height:20px;min-width:20px;padding:0;accent-color:#39764c}
+.reschedule-cancel{justify-content:center;min-height:40px}
+:root[data-theme="dark"] .reschedule-review{background:#263a2c;border-color:#3b5542;color:#b9dfc3}
+:root[data-theme="dark"] .reschedule-entry{border-color:#3b5542}
+:root[data-theme="dark"] .reschedule-entry small,:root[data-theme="dark"] .reschedule-history{color:#b1c2b4}

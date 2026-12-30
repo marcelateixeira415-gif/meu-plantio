@@ -3,6 +3,9 @@ const harvestFallback = task => task.type === 'Colheita' &&
   String(task.title || '').startsWith('Verificar previsão de colheita de ') &&
   String(task.notes || '').startsWith('Previsão calculada com o prazo informado no cadastro do plantio.')
 
+// The original calculated date remains the reference when only a reminder is moved.
+export const taskBaseDate = task => task.scheduleBaseDate || task.date
+
 export const isAutomaticHarvest = task => Boolean(task.generatedHarvest || harvestFallback(task))
 
 export function cleanAutomaticTasks(tasks, care = []) {
@@ -20,13 +23,13 @@ export function cleanAutomaticTasks(tasks, care = []) {
   normalized.forEach((task, index) => {
     const kind = task.dailyWatering ? 'daily' : task.generatedHarvest ? 'harvest' : null
     if (!kind || task.plantId == null || !task.date) return
-    const key = JSON.stringify([String(task.plantId), kind, task.date, kind==='harvest'&&task.harvestStage==='next'?['next',task.harvestAnchorDate]:''])
+    const key = JSON.stringify([String(task.plantId), kind, taskBaseDate(task), kind==='harvest'&&task.harvestStage==='next'?['next',task.harvestAnchorDate]:''])
     if (!chosen.has(key)) { chosen.set(key, index); return }
     const previousIndex = chosen.get(key)
     const previous = normalized[previousIndex]
     // Never remove a task referenced by a distinct care record.
     if (linked.has(previous.id) && linked.has(task.id) && previous.id !== task.id) return
-    const priority = item => (linked.has(item.id) ? 2 : 0) + (item.done ? 1 : 0)
+    const priority = item => (linked.has(item.id) ? 4 : 0) + (item.done ? 2 : 0) + (item.scheduleBaseDate ? 1 : 0)
     if (priority(task) > priority(previous)) {
       removed.add(previousIndex)
       chosen.set(key, index)

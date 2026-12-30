@@ -1,5 +1,5 @@
 import { nextWateringDate, wateringInterval } from './calendar.js'
-import { cleanAutomaticTasks, isAutomaticHarvest, nextRecordId } from './plantHelpers.js'
+import { cleanAutomaticTasks, isAutomaticHarvest, nextRecordId, taskBaseDate } from './plantHelpers.js'
 
 export const phases = [
   ['unknown','Não informada'], ['seed','Semeadura / germinação'], ['seedling','Muda'],
@@ -157,24 +157,24 @@ export function reconcileCultivationTasks(data, guides, today) {
     const p=byPlant.get(String(t.plantId)), kind=taskKind(t)
     if (!kind || t.done || linked.has(t.id)) return true
     if (!p) return false
-    const phase=phaseOf(p)
+    const phase=phaseOf(p), baseDate=taskBaseDate(t)
     if (phase==='finished') return false
-    if (kind==='watering') return t.wateringSchedule===true && t.date===waterDates.get(String(p.id))
-    if (kind==='germination') return germinationForecast(p,guideFor(p))===t.date
+    if (kind==='watering') return t.wateringSchedule===true && baseDate===waterDates.get(String(p.id))
+    if (kind==='germination') return germinationForecast(p,guideFor(p))===baseDate
     if (kind==='transplant') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery')
     if (kind==='harvest') {
       const guide=guideFor(p)
       if (t.harvestStage==='next') {
-        return isPerennial(p,guide)&&hasProduced(p,guide)&&t.harvestAnchorDate===latestHarvestDate(p,guide)&&t.date===nextHarvestForecast(p,guide)
+        return isPerennial(p,guide)&&hasProduced(p,guide)&&t.harvestAnchorDate===latestHarvestDate(p,guide)&&baseDate===nextHarvestForecast(p,guide)
       }
       if (hasProduced(p,guide)) return false
       if (isPerennial(p,guide)) {
         const forecast=phase==='harvesting'?p.phaseSince||today:harvestForecast(p,guide)
-        return t.harvestStage==='first' && t.date===forecast
+        return t.harvestStage==='first' && baseDate===forecast
       }
       if (p.harvestDaysSource==null && Number(p.harvestDays)===90 && /\b(?:meses|mês|anos?)\b/i.test(guide?.harvest||'') && p.productionPlanId==null) return false
       const forecast=phase==='harvesting' ? p.phaseSince||today : harvestForecast(p,guide)
-      if (p.harvestDaysSource!=null || p.harvestAnchor!=null || (guideHarvestAnchor(guide)&&guideDuration(guide)) || phase==='harvesting') return forecast===t.date
+      if (p.harvestDaysSource!=null || p.harvestAnchor!=null || (guideHarvestAnchor(guide)&&guideDuration(guide)) || phase==='harvesting') return forecast===baseDate
     }
     return true
   })
@@ -190,7 +190,7 @@ export function reconcileCultivationTasks(data, guides, today) {
     if (phase==='finished') continue
     const guide=guideFor(p)
     const waterDate=waterDates.get(String(p.id))
-    if (waterDate && !has(p,'watering',t=>!t.done && t.date===waterDate))
+    if (waterDate && !has(p,'watering',t=>!t.done && taskBaseDate(t)===waterDate))
       add(p,'watering',waterDate,'Verificar necessidade de rega de '+p.name,'Rega','Verifique a umidade do solo antes de regar. Intervalo: '+wateringInterval(p)+(wateringInterval(p)===1?' dia.':' dias.'),{wateringSchedule:true})
     const germination=germinationForecast(p,guide)
     if (germination && !has(p,'germination'))
@@ -204,7 +204,7 @@ export function reconcileCultivationTasks(data, guides, today) {
     }
     if (hasProduced(p,guide) && isPerennial(p,guide)) {
       const date=nextHarvestForecast(p,guide), anchor=latestHarvestDate(p,guide)
-      if (date && !has(p,'harvest',t=>t.harvestStage==='next' && t.harvestAnchorDate===anchor && t.date===date))
+      if (date && !has(p,'harvest',t=>t.harvestStage==='next' && t.harvestAnchorDate===anchor && taskBaseDate(t)===date))
         add(p,'harvest',date,'Acompanhar próxima colheita de '+p.name,'Colheita','Estimativa calculada a partir da última colheita e do intervalo informado. Ajuste conforme a safra e as condições do cultivo.',{harvestStage:'next',harvestAnchorDate:anchor})
     }
   }

@@ -10,7 +10,7 @@ import { Share } from '@capacitor/share'
 import ProductionPlanning from './ProductionPlanning.jsx'
 import { cleanAutomaticTasks, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
 import { phases, phaseOf, phaseLabel, defaultPhase, propagationMethods, propagationOf, propagationLabel, isSeedStage, findGuide, harvestForecast, harvestForecastAnchor, harvestAnchors, harvestAnchorLabel, resolveHarvestAnchorDate, fullProductionDate, fullProductionForecast, nextHarvestForecast, hasProduced, latestHarvestDate, cycleOf, cycleLabels, durationUnits, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord, taskKind } from './cultivation.js'
-import { buildCalendarNotifications, replaceCalendarNotifications, completeCalendarTask } from './calendar.js'
+import { buildCalendarNotifications, replaceCalendarNotifications, completeCalendarTask, canRescheduleTask, suggestRescheduling, applyRescheduling } from './calendar.js'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 const bibliotecaCultivos = cultivos.map(item => {
@@ -84,6 +84,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [modal, setModal] = useState('')
+  const [rescheduleDraft,setRescheduleDraft]=useState([])
   const [editingId, setEditingId] = useState(null)
   const [duplicating, setDuplicating] = useState(false)
   const [query, setQuery] = useState('')
@@ -159,6 +160,7 @@ export default function App() {
   }), [plants, query, filter])
   const todayTasks = data.tasks.filter(t => t.date === calendarToday && !t.done)
   const overdueTasks = data.tasks.filter(t => t.date < calendarToday && !t.done)
+  const reschedulableOverdue=overdueTasks.filter(t=>canRescheduleTask(data,t))
   const upcomingTasks = data.tasks.filter(t => t.date >= calendarToday && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
   const changeNotifications = async enabled => {
@@ -330,6 +332,23 @@ export default function App() {
     }
     setData(prev=>completeCalendarTask(prev,id,todayISO()))
   }
+  const openReschedule = ids => {
+    const draft=suggestRescheduling(data,ids,todayISO())
+    if (!draft.length) {window.alert('Não há tarefas pendentes que possam ser reprogramadas.');return}
+    setRescheduleDraft(draft)
+    setModal('reschedule')
+  }
+  const changeReschedule = (id,patch) => setRescheduleDraft(prev=>prev.map(row=>row.id===id?{...row,...patch}:row))
+  const saveReschedule = e => {
+    e.preventDefault()
+    const today=todayISO()
+    if (applyRescheduling(data,rescheduleDraft,today)===data) {
+      window.alert('Nenhuma data foi alterada. Verifique as datas e se as tarefas ainda estão pendentes.')
+      return
+    }
+    setData(prev=>applyRescheduling(prev,rescheduleDraft,today))
+    setModal('')
+  }
   const removeTask = id => {
     const task=data.tasks.find(t=>t.id===id)
     if (!task) return
@@ -374,14 +393,14 @@ export default function App() {
       <div className="top-menu-wrap"><button className="icon-button menu-trigger" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreVertical size={21}/></button>{menuOpen && <><button className="menu-dismiss" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}></button><div className="top-menu">{[['Diário',BookOpen],['Biblioteca',Flower2],['Produção contínua',Sprout],['Configurações',Settings],['Apoiar o projeto',Heart]].map(([label,Icon])=><button key={label} onClick={()=>{setTab(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span><ChevronRight size={15}/></button>)}</div></>}</div>
     </header>
     <main>
-      {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} guides={cropGuides} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onOpen={openPlant}/>}
+      {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} guides={cropGuides} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onReschedule={id=>openReschedule([id])} onOpen={openPlant}/>}
       {tab === 'Plantios' && <section>
         <PageTitle eyebrow="SEU ESPAÇO VERDE" title="Meus plantios" subtitle="Acompanhe cada planta de perto."/>
         <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar planta ou local..."/></label>
         <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
         {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} guide={findGuide(cropGuides,p)} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
       </section>}
-      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask}/>}
+      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
       {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
       {tab === 'Cuidados' && <section><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registre o que você fez pelas suas plantas."/>
         <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
@@ -391,9 +410,10 @@ export default function App() {
       </section>}
       {tab === 'Calendário' && <section><PageTitle eyebrow="ORGANIZAÇÃO" title="Calendário" subtitle="Planeje os próximos cuidados e tarefas."/>
         <button className="primary-button full-button" onClick={()=>openTask()}><CalendarPlus size={17}/> Adicionar tarefa</button>
-        {overdueTasks.length>0 && <TaskSection title="Atrasadas" tasks={overdueTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} overdue/>}
-        <TaskSection title="Para hoje" tasks={todayTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
-        <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==calendarToday)} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
+        {reschedulableOverdue.length>0&&<button className="reschedule-review" onClick={()=>openReschedule(reschedulableOverdue.map(t=>t.id))}><Clock3 size={18}/> Revisar tarefas atrasadas ({reschedulableOverdue.length})</button>}
+        {overdueTasks.length>0 && <TaskSection title="Atrasadas" tasks={overdueTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])} overdue/>}
+        <TaskSection title="Para hoje" tasks={todayTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])}/>
+        <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==calendarToday)} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])}/>
         {!data.tasks.length && <div className="empty"><CalendarDays size={32}/><b>Sua agenda começa aqui</b><p>Crie lembretes de rega, adubação, poda e colheita.</p></div>}
       </section>}
       {tab === 'Diário' && <section><PageTitle eyebrow="MEMÓRIAS DO CULTIVO" title="Diário de cultivo" subtitle="Registre mudanças, fotos e descobertas por escrito."/>
@@ -471,6 +491,17 @@ export default function App() {
       <label>Observações<textarea rows="3" placeholder="O que foi feito?" value={careForm.notes} onChange={e=>setCareForm({...careForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit" disabled={!careForm.plantId}><Check size={18}/> Salvar registro</button>
     </form></Modal>}
+    {modal==='reschedule' && <Modal title={rescheduleDraft.length>1?'Reprogramar tarefas':'Reprogramar tarefa'} eyebrow="CALENDÁRIO" onClose={()=>setModal('')}><form onSubmit={saveReschedule}>
+      <p className="muted">Confira as novas datas antes de confirmar. Apenas os lembretes serão alterados; as previsões de cultivo e os registros de cuidados permanecem.</p>
+      <div className="reschedule-list">{rescheduleDraft.map(row=><div className="reschedule-entry" key={row.id}>
+        {rescheduleDraft.length>1?<label className="reschedule-checkbox"><input type="checkbox" checked={row.selected} onChange={e=>changeReschedule(row.id,{selected:e.target.checked})}/><b>{row.title}</b></label>:<b>{row.title}</b>}
+        <small>Data atual: {formatDate(row.from)}</small>
+        {row.watering&&<small>Confira a umidade do solo hoje, mesmo que adie o lembrete.</small>}
+        <label>Nova data sugerida<input type="date" required={row.selected} min={row.min} disabled={!row.selected} value={row.date} onChange={e=>changeReschedule(row.id,{date:e.target.value})}/></label>
+      </div>)}</div>
+      <button type="submit" className="primary-button full-button" disabled={!rescheduleDraft.some(row=>row.selected&&row.date!==row.from)}><Check size={18}/> Confirmar reprogramação</button>
+      <button type="button" className="text-button reschedule-cancel" onClick={()=>setModal('')}>Cancelar</button>
+    </form></Modal>}
     {modal==='task' && <Modal title="Nova tarefa" eyebrow="AGENDA" onClose={()=>setModal('')}><form onSubmit={saveTask}>
       <label>Nome da tarefa<input required placeholder="Ex.: Regar canteiro" value={taskForm.title} onChange={e=>setTaskForm({...taskForm,title:e.target.value})}/></label>
       <label>Planta (opcional)<select value={taskForm.plantId} onChange={e=>setTaskForm({...taskForm,plantId:e.target.value})}><option value="">Tarefa geral</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -537,7 +568,7 @@ function CultivationLibrary({query,setQuery,category,setCategory}) {
 }
 
 function PageTitle({eyebrow,title,subtitle}) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div> }
-function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onOpen}) {
+function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onReschedule,onOpen}) {
   const next = [...overdue,...tasks].slice(0,3)
   return <>
     <section className="welcome"><div><span className="eyebrow">{new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</span><h1>Olá! Como está<br/>sua plantação?</h1><p>Um pouquinho de cuidado faz tudo crescer.</p></div><div className="sun-art"><Sun size={34}/><span>☘</span></div></section>
@@ -546,7 +577,7 @@ function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onOpen}) {
     {plants.length?<div className="plant-list">{plants.filter(p=>p.status!=='Finalizado').slice(0,3).map(p=><PlantCard key={p.id} plant={p} guide={findGuide(guides,p)} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
     <section className="tip"><div className="tip-icon"><Sun size={20}/></div><div><b>Dica do dia</b><p>Observe suas plantas diariamente. Folhas, solo e iluminação ajudam a identificar o que elas precisam.</p></div></section>
     <div className="section-heading task-heading"><div><span className="eyebrow">ORGANIZAÇÃO</span><h2>Cuidados próximos</h2></div><button className="text-button" onClick={()=>onGo('Calendário')}>Agenda <ChevronRight size={16}/></button></div>
-    {next.length?next.map(t=><TaskRow key={t.id} task={t} plantName="Tarefa" onToggle={onTask}/>):<p className="muted">Nenhuma tarefa pendente para hoje. Você pode organizar sua rotina na agenda.</p>}
+    {next.length?next.map(t=><TaskRow key={t.id} task={t} plantName="Tarefa" onToggle={onTask} onReschedule={onReschedule}/>):<p className="muted">Nenhuma tarefa pendente para hoje. Você pode organizar sua rotina na agenda.</p>}
   </>
 }
 function PlantCard({plant,guide,onOpen,onWater}) {
@@ -564,7 +595,7 @@ function AnchorField({label,value,onChange,plant}) {
     {value==='registered'&&<option value="registered">Data cadastrada (regra anterior)</option>}
   </select><small>{resolveHarvestAnchorDate(plant,value)?'Data inicial: '+formatDate(resolveHarvestAnchorDate(plant,value)):'Sem data inicial confirmada. A previsão ficará pendente até informar o marco e sua data.'}</small></label>
 }
-function PlantDetails({plant,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone}) {
+function PlantDetails({plant,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone,onReschedule}) {
   const harvest = phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
   const harvests=care.filter(c=>c.type==='Colheita'), losses=care.filter(c=>c.type==='Perda')
   const cycle=cycleOf(plant,guide), perennial=cycle==='perennial'
@@ -583,7 +614,7 @@ function PlantDetails({plant,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,
     {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
     <ProductionHistory title="Colheitas" records={harvests} onAdd={onHarvest} onEdit={onEditCare} onDelete={onDeleteCare}/>
     <ProductionHistory title="Perdas" records={losses} onAdd={onLoss} onEdit={onEditCare} onDelete={onDeleteCare}/>
-    <h2 className="subheading">Tarefas deste plantio</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} onToggle={onTaskDone}/>):<p className="muted">Nenhuma tarefa cadastrada.</p>}
+    <h2 className="subheading">Tarefas deste plantio</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} onToggle={onTaskDone} onReschedule={onReschedule}/>):<p className="muted">Nenhuma tarefa cadastrada.</p>}
     <h2 className="subheading">Histórico de cuidados</h2>{care.some(c=>!['Colheita','Perda'].includes(c.type))?care.filter(c=>!['Colheita','Perda'].includes(c.type)).slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c=><Record key={c.id} title={c.type} date={c.date} description={c.notes}/>):<p className="muted">Nenhum cuidado registrado ainda.</p>}
     <h2 className="subheading">Diário</h2>{diary.length?diary.map(d=><article className="diary-card" key={d.id}><span className="eyebrow">{formatDate(d.date)}</span><b>{d.title||'Anotação'}</b><p>{d.notes}</p></article>):<p className="muted">Nenhuma anotação para esta planta.</p>}
     <button className="danger-button" onClick={onDelete}><Trash2 size={16}/> Excluir plantio</button>
@@ -601,8 +632,8 @@ function ProductionHistory({title,records,onAdd,onEdit,onDelete}) {
     {records.length?<div className="record-list">{records.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(record=><CareRecord key={record.id} record={record} onEdit={onEdit} onDelete={onDelete}/>)}</div>:<p className="muted">Nenhum registro ainda.</p>}
   </section>
 }
-function TaskSection({title,tasks,plants,onToggle,onRemove,overdue}) { return <div className="task-section"><h2 className="subheading">{title} {tasks.length>0&&<span>{tasks.length}</span>}</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} plantName={plants.find(p=>p.id===t.plantId)?.name} onToggle={onToggle} onRemove={onRemove} overdue={overdue}/>):<p className="muted">Nenhuma tarefa nesta seção.</p>}</div> }
-function TaskRow({task,plantName,onToggle,onRemove,overdue}) { return <article className={'task-row '+(overdue?'overdue':'')}><button className={'task-check '+(task.done?'done':'')} disabled={task.dismissed||task.dailyWatering&&task.done} onClick={()=>onToggle(task.id)} aria-label={task.dismissed?"Tarefa dispensada":task.done?"Reabrir tarefa":"Concluir tarefa"}>{task.done&&<Check size={14}/>}</button><div className="task-copy"><b>{task.title||task.type}</b><span>{plantName||task.type} · {formatDate(task.date)}</span>{task.dismissed&&<small>Dispensada sem registro de cuidado.</small>}{task.notes&&<small>{task.notes}</small>}</div>{onRemove&&<button className="mini-action" onClick={()=>onRemove(task.id)} aria-label="Excluir tarefa"><X size={16}/></button>}</article> }
+function TaskSection({title,tasks,plants,onToggle,onRemove,onReschedule,overdue}) { return <div className="task-section"><h2 className="subheading">{title} {tasks.length>0&&<span>{tasks.length}</span>}</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} plantName={plants.find(p=>p.id===t.plantId)?.name} onToggle={onToggle} onRemove={onRemove} onReschedule={onReschedule} overdue={overdue}/>):<p className="muted">Nenhuma tarefa nesta seção.</p>}</div> }
+function TaskRow({task,plantName,onToggle,onRemove,onReschedule,overdue}) { return <article className={'task-row '+(overdue?'overdue':'')}><button className={'task-check '+(task.done?'done':'')} disabled={task.dismissed||task.dailyWatering&&task.done} onClick={()=>onToggle(task.id)} aria-label={task.dismissed?"Tarefa dispensada":task.done?"Reabrir tarefa":"Concluir tarefa"}>{task.done&&<Check size={14}/>}</button><div className="task-copy"><b>{task.title||task.type}</b><span>{plantName||task.type} · {formatDate(task.date)}</span>{task.dismissed&&<small>Dispensada sem registro de cuidado.</small>}{task.notes&&<small>{task.notes}</small>}{Array.isArray(task.rescheduleHistory)&&task.rescheduleHistory.length>0&&<details className="reschedule-history"><summary>Reprogramada · ver histórico</summary>{task.rescheduleHistory.map((change,index)=><small key={index}>{formatDate(change.from)} → {formatDate(change.to)} · confirmado em {formatDate(change.confirmedOn)}</small>)}</details>}{onReschedule&&!task.done&&!task.dismissed&&<button type="button" className="text-button task-reschedule" onClick={()=>onReschedule(task.id)}><Clock3 size={14}/> Reprogramar</button>}</div>{onRemove&&<button className="mini-action" onClick={()=>onRemove(task.id)} aria-label="Excluir tarefa"><X size={16}/></button>}</article> }
 function Record({title,date,description}) { return <article className="record-row"><span className="record-icon"><Leaf size={17}/></span><div><b>{title}</b><small>{formatDate(date)}</small>{description&&<p>{description}</p>}</div></article> }
 function FinanceRecord({title,date,description,onEdit,onDelete}) { return <article className="record-row"><span className="record-icon"><ClipboardList size={17}/></span><div style={{flex:1,minWidth:0}}><b>{title}</b><small>{formatDate(date)}</small>{description&&<p>{description}</p>}<div style={{display:'flex',gap:8,marginTop:6}}><button type="button" className="mini-action" onClick={onEdit} aria-label="Editar lançamento"><Pencil size={15}/></button><button type="button" className="mini-action" onClick={onDelete} aria-label="Excluir lançamento"><Trash2 size={15}/></button></div></div></article> }
 function Empty({onAdd}) { return <div className="empty"><span>🌱</span><b>Nenhum plantio por aqui ainda</b><p>Adicione sua primeira planta para começar.</p><button className="primary-button" onClick={onAdd}><Plus size={17}/> Adicionar planta</button></div> }

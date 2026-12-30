@@ -1,7 +1,7 @@
-import { nextRecordId } from './plantHelpers.js'
+import { nextRecordId, taskBaseDate } from './plantHelpers.js'
 
 export const localDate = (d = new Date()) => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
-const valid = date => typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && localDate(new Date(date+'T12:00:00'))===date
+export const validDate = date => typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && localDate(new Date(date+'T12:00:00'))===date
 export function shiftDate(date,days) {
   const d=new Date(date+'T12:00:00')
   d.setDate(d.getDate()+days)
@@ -12,14 +12,14 @@ export const activePlant = p => p && p.status!=='Finalizado' && p.phase!=='finis
 const samePlant = (item,p) => String(item.plantId)===String(p.id)
 export function nextWateringDate(p,tasks,care,today) {
   if (!activePlant(p)) return null
-  const start=valid(p.plantedAt)?p.plantedAt:today
+  const start=validDate(p.plantedAt)?p.plantedAt:today
   const checked=[p.lastWatered,...care.filter(c=>samePlant(c,p)&&c.type==='Rega').map(c=>c.date),
     ...tasks.filter(t=>samePlant(t,p)&&t.dailyWatering&&t.done&&!t.dismissed).map(t=>t.completedOn||t.date)]
-    .filter(d=>valid(d)&&d>=start&&d<=today).sort().at(-1)
-  const skipped=tasks.filter(t=>samePlant(t,p)&&t.dailyWatering&&t.dismissed&&valid(t.date)&&t.date>=start).map(t=>t.date).sort().at(-1)
+    .filter(d=>validDate(d)&&d>=start&&d<=today).sort().at(-1)
+  const skipped=tasks.filter(t=>samePlant(t,p)&&t.dailyWatering&&t.dismissed&&validDate(t.date)&&t.date>=start).map(t=>t.date).sort().at(-1)
   const anchor=[checked,skipped].filter(Boolean).sort().at(-1)
   if (anchor) return shiftDate(anchor,wateringInterval(p))
-  const pending=tasks.filter(t=>samePlant(t,p)&&t.dailyWatering&&t.wateringSchedule&&!t.done&&valid(t.date)&&t.date>=start).map(t=>t.date).sort()[0]
+  const pending=tasks.filter(t=>samePlant(t,p)&&t.dailyWatering&&t.wateringSchedule&&!t.done&&validDate(taskBaseDate(t))&&taskBaseDate(t)>=start).map(taskBaseDate).sort()[0]
   return pending || [start,today].sort().at(-1)
 }
 
@@ -33,6 +33,45 @@ export function completeCalendarTask(data,id,today) {
   const recorded=data.care.some(c=>samePlant(c,p)&&c.type==='Rega'&&c.date===today)
   return {...next,care:recorded?data.care:[{id:nextRecordId(data.care),taskId:id,plantId:p.id,type:'Rega',date:today,notes:'Registro automático após confirmação da rega no calendário.',createdAt:Date.now()},...data.care],
     plants:data.plants.map(item=>item===p?{...p,lastWatered:[p.lastWatered,today].filter(Boolean).sort().at(-1)}:item)}
+}
+
+
+// A reminder is not a record of a care activity. Only pending tasks with an
+// existing active plant (or general tasks) can be rescheduled.
+export function canRescheduleTask(data,task) {
+  return Boolean(task && !task.done && !task.dismissed && validDate(task.date)
+    && !data.care.some(c=>c.taskId===task.id)
+    && (task.plantId==null || activePlant(data.plants.find(p=>samePlant(task,p)))))
+}
+export function earliestRescheduleDate(data,task,today) {
+  const plant=data.plants.find(p=>samePlant(task,p))
+  return validDate(plant?.plantedAt)&&plant.plantedAt>today?plant.plantedAt:today
+}
+export function suggestRescheduling(data,ids,today) {
+  const selected=new Set(ids)
+  return data.tasks.filter(t=>selected.has(t.id)&&canRescheduleTask(data,t))
+    .sort((a,b)=>Number(Boolean(b.dailyWatering))-Number(Boolean(a.dailyWatering))||a.date.localeCompare(b.date))
+    .map(task=>{
+      const min=earliestRescheduleDate(data,task,today)
+      const date=[min,task.date<today?today:shiftDate(task.date,1)].sort().at(-1)
+      return {id:task.id,from:task.date,date,min,selected:true,title:task.title||task.type,watering:Boolean(task.dailyWatering)}
+    })
+}
+// Atomic: a stale or invalid selection changes nothing; completed/history
+// records, crop forecasts and other tasks are untouched.
+export function applyRescheduling(data,draft,today) {
+  const selected=draft.filter(row=>row.selected)
+  if (!selected.length || new Set(selected.map(row=>row.id)).size!==selected.length) return data
+  const tasks=new Map(data.tasks.map(t=>[t.id,t]))
+  const changes=new Map()
+  for (const row of selected) {
+    const task=tasks.get(row.id)
+    if (!canRescheduleTask(data,task)||task.date!==row.from||!validDate(row.date)||row.date<earliestRescheduleDate(data,task,today)) return data
+    if (row.date===task.date) continue
+    const history=Array.isArray(task.rescheduleHistory)?task.rescheduleHistory:[]
+    changes.set(task.id,{...task,date:row.date,scheduleBaseDate:taskBaseDate(task),rescheduleHistory:[...history,{from:task.date,to:row.date,confirmedOn:today}]})
+  }
+  return changes.size?{...data,tasks:data.tasks.map(t=>changes.get(t.id)||t)}:data
 }
 
 export const NOTICE_DAYS=60
@@ -49,7 +88,9 @@ export function buildCalendarNotifications(data,time,now=new Date()) {
     return groups.get(date)
   }
   for (const p of active.values()) {
-    const due=nextWateringDate(p,data.tasks,data.care,today)
+    const base=nextWateringDate(p,data.tasks,data.care,today)
+    const scheduled=data.tasks.find(t=>samePlant(t,p)&&t.dailyWatering&&t.wateringSchedule&&!t.done&&!t.dismissed&&taskBaseDate(t)===base&&validDate(t.date))
+    const due=scheduled?.date||base
     const start=[due,first].sort().at(-1)
     for(let date=start;date<=last;date=shiftDate(date,wateringInterval(p))) {
       group(date).watering.add(String(p.id))
@@ -59,7 +100,7 @@ export function buildCalendarNotifications(data,time,now=new Date()) {
     if(start>last) group(start).watering.add(String(p.id))
   }
   for (const t of data.tasks) {
-    if(t.done||t.dismissed||t.dailyWatering||!valid(t.date)||t.plantId!=null&&!active.has(String(t.plantId))) continue
+    if(t.done||t.dismissed||t.dailyWatering||!validDate(t.date)||t.plantId!=null&&!active.has(String(t.plantId))) continue
     const date=[t.date,first].sort().at(-1)
     group(date).tasks.push(t.title||t.type||'Tarefa')
     if(t.date<first) group(date).overdue++
