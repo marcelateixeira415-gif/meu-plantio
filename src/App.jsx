@@ -43,7 +43,7 @@ const reconcileAllTasks=(data,guides,today)=>{
 const careTypes = [
   { value:'Rega', icon:Droplets }, { value:'Adubação', icon:Shovel },
   { value:'Poda', icon:Scissors }, { value:'Colheita', icon:Apple },
-  { value:'Observação', icon:BookOpen }, { value:'Perda', icon:AlertTriangle }
+  { value:'Observação', icon:BookOpen }, { value:'Perda', icon:AlertTriangle }, {value:'Morte de plantas',icon:AlertTriangle}, {value:'Reposição de mudas',icon:Sprout}
 ]
 
 function compressPlantPhoto(file) {
@@ -65,6 +65,19 @@ function compressPlantPhoto(file) {
     image.src = objectUrl
   })
 }
+
+const populationEvent = type => ['Morte de plantas','Reposição de mudas'].includes(type)
+function populationSummary(plant,care) {
+  const count=v=>v===''||v==null?null:Number(v)
+  const initial=count(plant.initialQuantity)
+  const base=count(plant.establishedQuantity)??(plant.populationUnit==='sementes'?count(plant.germinatedQuantity):['mudas','pés'].includes(plant.populationUnit)?initial:null)
+  const events=care.filter(c=>Number(c.plantId)===Number(plant.id)&&populationEvent(c.type))
+  const sum=type=>events.filter(c=>c.type===type).reduce((a,c)=>a+Number(c.quantity||0),0)
+  const deaths=sum('Morte de plantas'), replacements=sum('Reposição de mudas')
+  const total=base==null?null:base+replacements
+  return {deaths,replacements,alive:total==null?null:total-deaths,rate:total>0?100*(total-deaths)/total:null}
+}
+
 const emptyPlant = () => ({ initialQuantity:'', populationUnit:'mudas', germinatedQuantity:'', establishedQuantity:'', name:'', variety:'', plantingMode:'', propagationMethod:'unknown', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', harvestDurationUnit:'days', harvestAnchor:'', fullProductionAmount:'', fullProductionUnit:'years', fullProductionAnchor:'', cycleType:'auto', recurringHarvestAmount:'', recurringHarvestUnit:'months', alreadyProducing:false, previousHarvestDate:'', phase:'unknown', notes:'', photo:'' })
 export default function App() {
   const [data, setData] = useState(loadData)
@@ -312,13 +325,21 @@ export default function App() {
   const saveCare = e => {
     e.preventDefault()
     if (!careForm.plantId || !careForm.date || careForm.date>todayISO()) return
-    const detailed=['Colheita','Perda'].includes(careForm.type)
+    const population=populationEvent(careForm.type)
+    const detailed=population||['Colheita','Perda'].includes(careForm.type)
     const quantity=Number(careForm.quantity)
-    if (detailed && (!Number.isFinite(quantity)||quantity<=0||!units.includes(careForm.unit))) return
+    if (detailed && (!Number.isFinite(quantity)||quantity<=0||(!population&&!units.includes(careForm.unit)))) return
     if (careForm.type==='Perda' && !lossReasons.includes(careForm.reason)) return
+    if(population){
+      const plant=data.plants.find(p=>Number(p.id)===Number(careForm.plantId))
+      if(!plant||!Number.isSafeInteger(quantity)||careForm.date<plant.plantedAt){window.alert('Informe uma quantidade inteira e uma data válida.');return}
+      const records=[...data.care.filter(c=>c.id!==editingCareId),{...careForm,quantity}]
+      if(populationSummary(plant,records).alive==null||populationSummary(plant,records).alive<0){window.alert('Informe a quantidade de plantas estabelecidas e confira o saldo de plantas vivas.');return}
+    }
     setData(prev=>{
       const record={...careForm, id:editingCareId??nextRecordId(prev.care), plantId:Number(careForm.plantId), createdAt:careForm.createdAt||Date.now()}
       if (detailed) record.quantity=quantity
+      if(population) record.unit='unidades'
       else { delete record.quantity; delete record.unit }
       if (record.type!=='Perda') delete record.reason
       return applyCareRecord(prev,record,editingCareId)
@@ -433,7 +454,7 @@ export default function App() {
         <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
         {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} guide={findGuide(cropGuides,p)} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
       </section>}
-      {tab === 'Detalhes' && selectedPlant && <PlantDetails cultivationRegion={cultivationRegion} onRegionSettings={()=>setTab('Configurações')} plant={selectedPlant} productionPlan={findProductionPlan(data,selectedPlant.productionPlanId)} onOpenPlan={()=>setTab('Produção contínua')} onUnlinkLot={()=>unlinkLot(selectedId)} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
+      {tab === 'Detalhes' && selectedPlant && <PlantDetails cultivationRegion={cultivationRegion} onRegionSettings={()=>setTab('Configurações')} plant={selectedPlant} productionPlan={findProductionPlan(data,selectedPlant.productionPlanId)} onOpenPlan={()=>setTab('Produção contínua')} onUnlinkLot={()=>unlinkLot(selectedId)} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onDeath={()=>openCare(selectedId,'Morte de plantas')} onReplacement={()=>openCare(selectedId,'Reposição de mudas')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
       {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
       {tab === 'Cuidados' && <section className="care-page"><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registros de manejo e produção."/>
         <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
@@ -532,6 +553,7 @@ export default function App() {
     {modal==='care' && <Modal title={editingCareId!=null?'Editar registro':careForm.type==='Colheita'?'Registrar colheita':careForm.type==='Perda'?'Registrar perda':'Registrar cuidado'} eyebrow="HISTÓRICO" onClose={()=>setModal('')}><form onSubmit={saveCare}>
       <label>Planta<select required value={careForm.plantId} onChange={e=>setCareForm({...careForm,plantId:e.target.value})}><option value="">Selecione uma planta</option>{plants.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>Tipo de cuidado<select disabled={editingCareId!=null} value={careForm.type} onChange={e=>setCareForm({...careForm,type:e.target.value,quantity:'',unit:e.target.value==='Perda'?'unidades':'kg',reason:''})}>{careTypes.map(t=><option key={t.value}>{t.value}</option>)}</select></label>
+      {populationEvent(careForm.type)&&<label>Quantidade de plantas<input required type="number" min="1" step="1" value={careForm.quantity} onChange={e=>setCareForm({...careForm,quantity:e.target.value})}/></label>}
       {['Colheita','Perda'].includes(careForm.type)&&<><div className="form-two"><label>Quantidade {careForm.type==='Colheita'?'colhida':'perdida'}<input required type="number" min="0.001" step="0.001" value={careForm.quantity} onChange={e=>setCareForm({...careForm,quantity:e.target.value})}/></label><label>Unidade<select required value={careForm.unit} onChange={e=>setCareForm({...careForm,unit:e.target.value})}>{units.map(unit=><option key={unit}>{unit}</option>)}</select></label></div>{careForm.type==='Perda'&&<label>Motivo da perda<select required value={careForm.reason} onChange={e=>setCareForm({...careForm,reason:e.target.value})}><option value="">Selecione o motivo</option>{lossReasons.map(reason=><option key={reason}>{reason}</option>)}</select></label>}</>}
       <label>Data<input required type="date" max={todayISO()} value={careForm.date} onChange={e=>setCareForm({...careForm,date:e.target.value})}/></label>
       <label>Observações<textarea rows="3" placeholder="O que foi feito?" value={careForm.notes} onChange={e=>setCareForm({...careForm,notes:e.target.value})}/></label>
@@ -652,16 +674,17 @@ function AnchorField({label,value,onChange,plant}) {
     {value==='registered'&&<option value="registered">Data cadastrada (regra anterior)</option>}
   </select><small>{resolveHarvestAnchorDate(plant,value)?'Data inicial: '+formatDate(resolveHarvestAnchorDate(plant,value)):'Sem data inicial confirmada. A previsão ficará pendente até informar o marco e sua data.'}</small></label>
 }
-function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,onOpenPlan,onUnlinkLot,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone,onReschedule}) {
+function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,onOpenPlan,onUnlinkLot,guide,care,diary,tasks,onHarvest,onLoss,onDeath,onReplacement,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone,onReschedule}) {
   const harvest = phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
   const harvests=care.filter(c=>c.type==='Colheita'), losses=care.filter(c=>c.type==='Perda')
   const cycle=cycleOf(plant,guide), perennial=cycle==='perennial'
   const firstRecorded=harvests.map(c=>c.date).filter(Boolean).sort()[0]
   const next=nextHarvestForecast(plant,guide), produced=hasProduced(plant,guide), last=latestHarvestDate(plant,guide)
   const fullProduction=fullProductionForecast(plant,guide)
+  const population=populationSummary(plant,care)
   return <section className="cultivation-detail-page"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
     <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:6,marginBottom:12}}/> : <div className="detail-emoji" aria-hidden="true"><Sprout size={30}/></div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
-    <div className="detail-note"><b>Quantidade do plantio</b><div className="detail-grid"><div><small>Quantidade inicial</small><b>{plant.initialQuantity?`${plant.initialQuantity} ${plant.populationUnit||'unidades'}`:'Não informada'}</b></div>{plant.populationUnit==='sementes'&&<div><small>Germinadas</small><b>{plant.germinatedQuantity!==''&&plant.germinatedQuantity!=null?plant.germinatedQuantity:'Não informado'}</b></div>}<div><small>Plantas estabelecidas</small><b>{plant.establishedQuantity!==''&&plant.establishedQuantity!=null?plant.establishedQuantity:'Não informado'}</b></div></div><button className="secondary-button" onClick={onEdit}>Atualizar quantidades</button></div>
+    <div className="detail-note"><b>Quantidade do plantio</b><div className="detail-grid"><div><small>Quantidade inicial</small><b>{plant.initialQuantity?`${plant.initialQuantity} ${plant.populationUnit||'unidades'}`:'Não informada'}</b></div>{plant.populationUnit==='sementes'&&<div><small>Germinadas</small><b>{plant.germinatedQuantity!==''&&plant.germinatedQuantity!=null?plant.germinatedQuantity:'Não informado'}</b></div>}<div><small>Plantas estabelecidas</small><b>{plant.establishedQuantity!==''&&plant.establishedQuantity!=null?plant.establishedQuantity:'Não informado'}</b></div></div><div className="detail-grid"><div><small>Plantas vivas estimadas</small><b>{population.alive??'Não informado'}</b></div><div><small>Mortes registradas</small><b>{population.deaths}</b></div><div><small>Reposições</small><b>{population.replacements}</b></div><div><small>Sobrevivência</small><b>{population.rate==null?'Não informada':population.rate.toFixed(1)+'%'}</b></div></div><div className="detail-actions"><button onClick={onEdit}>Atualizar quantidades</button><button onClick={onDeath}>Registrar morte</button><button onClick={onReplacement}>Repor mudas</button></div></div>
     {productionPlan&&<div className="detail-note"><b>Produção contínua · Lote {Number(plant.productionLotIndex)+1}</b><p>{productionPlan.cropName}</p><div className="production-actions"><button className="secondary-button" onClick={onOpenPlan}><CalendarDays size={16}/> Ver planejamento</button><button className="secondary-button" onClick={onUnlinkLot}>Desvincular lote</button></div></div>}
     <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button><button onClick={onHarvest}><Apple size={16}/> Colheita</button><button onClick={onLoss}><AlertTriangle size={16}/> Perdas</button></div>
     <div className="detail-grid"><div><small>{plant.plantingMode==='nursery'?'Início da muda / sementeira':plant.plantingMode==='seedling'?'Data do transplantio':'Data do plantio'}</small><b>{formatDate(plant.plantedAt)}</b></div>
@@ -682,7 +705,7 @@ function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,o
 }
 function CareRecord({record,plantName,onEdit,onDelete}) {
   const detailed=['Colheita','Perda'].includes(record.type)
-  const description=[plantName, recordDescription(record)].filter(Boolean).join(' · ')
+  const description=[plantName, populationEvent(record.type)?`${record.quantity} plantas`:recordDescription(record)].filter(Boolean).join(' · ')
   return <article className="record-row"><span className="record-icon">{record.type==='Perda'?<AlertTriangle size={17}/>:record.type==='Colheita'?<Apple size={17}/>:<Leaf size={17}/>}</span><div className="care-record-content"><b>{record.type}</b><small>{formatDate(record.date)}</small>{description&&<p>{description}</p>}</div>{detailed&&<div className="care-record-actions"><button className="mini-action" aria-label={'Editar '+record.type.toLowerCase()} onClick={()=>onEdit(record)}><Pencil size={15}/></button><button className="mini-action" aria-label={'Excluir '+record.type.toLowerCase()} onClick={()=>onDelete(record)}><Trash2 size={15}/></button></div>}</article>
 }
 function ProductionHistory({title,records,onAdd,onEdit,onDelete}) {
