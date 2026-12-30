@@ -56,16 +56,16 @@ export default function ProductionPlanning({ plans, plants, tasks, care, cropGui
     if (window.confirm('Excluir este planejamento? Os plantios já registrados continuarão em Meus plantios.')) onUpdate(plans.filter(plan=>plan.id!==id))
   }
 
-  return <section>
+  return <section className="production-page">
     <div className="page-title">
       <span className="eyebrow">PLANEJAMENTO DA PRODUÇÃO</span>
       <h1>Produção contínua</h1>
       <p>Organize plantios em etapas para distribuir as colheitas ao longo do tempo.</p>
     </div>
-    <div className="detail-note">
-      <b>Como funciona</b>
+    <details className="detail-note production-help">
+      <summary>Como funciona</summary>
       <p>Escolha a cultura, defina o intervalo entre os plantios e a previsão de colheita. O aplicativo monta os próximos lotes. Os lotes previstos entram no calendário. Registre a data real ou vincule um plantio já cadastrado para acompanhar o desenvolvimento, as colheitas e as perdas.</p>
-    </div>
+    </details>
     <button className="primary-button full-button" onClick={()=>setShowForm(value=>!value)}><Plus size={18}/>{showForm?'Fechar cadastro':'Criar planejamento'}</button>
     {showForm && <form className="production-form" onSubmit={save}>
       <label>Qual cultura deseja produzir?
@@ -114,7 +114,7 @@ export default function ProductionPlanning({ plans, plants, tasks, care, cropGui
           </div>}
           {plan.harvestAnchor&&<p className="muted">Prazo contado a partir de: {harvestAnchorLabel(plan.harvestAnchor).toLowerCase()}.</p>}
           {plan.notes && <p className="muted">{plan.notes}</p>}
-          <div className="production-meta"><span>{registeredCount} {registeredCount===1?'lote registrado':'lotes registrados'}</span><span>{lots.length-registeredCount} {lots.length-registeredCount===1?'lote previsto':'lotes previstos'}</span></div>
+          <div className="production-meta production-counts"><span>{registeredCount} {registeredCount===1?'lote registrado':'lotes registrados'}</span><span>{lots.length-registeredCount} {lots.length-registeredCount===1?'lote previsto':'lotes previstos'}</span></div>
           {(harvested.length>0||losses.length>0)&&<div className="detail-note"><b>Resultado dos plantios vinculados</b>{harvested.length>0&&<p>Colhido: {totalsText(harvested)}</p>}{losses.length>0&&<p>Perdas: {totalsText(losses)}</p>}</div>}
           <h3>Lotes e acompanhamento</h3>
           {lots.map(lot => {
