@@ -167,6 +167,11 @@ export function reconcileCultivationTasks(data, guides, today) {
   const guideFor = p=>findGuide(guides,p)
   const byPlant = new Map(data.plants.map(p=>[String(p.id),p]))
   const waterDates=new Map(data.plants.map(p=>[String(p.id),nextWateringDate(p,cleaned,data.care,today)]))
+  const reviewDate=p=>{
+    const last=cleaned.filter(t=>String(t.plantId)===String(p.id)&&taskKind(t)==='review'&&t.done).map(t=>taskBaseDate(t)).filter(validDate).sort().at(-1)
+    const interval=Number(p.reviewMonths||6)
+    return addDuration(last||p.plantedAt,Number.isInteger(interval)&&interval>0?interval:6,'months')
+  }
   // Only remove pending, automatically generated tasks that no longer fit the actual phase.
   const tasks = cleaned.filter(t=>{
     const p=byPlant.get(String(t.plantId)), kind=taskKind(t)
@@ -174,6 +179,8 @@ export function reconcileCultivationTasks(data, guides, today) {
     if (!p) return false
     const phase=phaseOf(p), baseDate=taskBaseDate(t)
     if (phase==='finished') return false
+    if (kind==='review') return isPerennial(p,guideFor(p))&&baseDate===reviewDate(p)
+    if (kind==='harvest'&&isPerennial(p,guideFor(p))&&baseDate>addDuration(today,6,'months')) return false
     if (kind==='watering') return t.wateringSchedule===true && baseDate===waterDates.get(String(p.id))
     if (kind==='germination') return germinationForecast(p,guideFor(p))===baseDate
     if (kind==='transplant') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery')
@@ -204,6 +211,9 @@ export function reconcileCultivationTasks(data, guides, today) {
     const phase=phaseOf(p)
     if (phase==='finished') continue
     const guide=guideFor(p)
+    const review=reviewDate(p)
+    if(isPerennial(p,guide)&&review&&!has(p,'review',t=>!t.done&&taskBaseDate(t)===review))
+      add(p,'review',review,'Verificar fase de '+p.name,'Observação','Confira o desenvolvimento, a saúde e a fase atual do cultivo.')
     const waterDate=waterDates.get(String(p.id))
     if (waterDate && !has(p,'watering',t=>!t.done && taskBaseDate(t)===waterDate))
       add(p,'watering',waterDate,'Verificar necessidade de rega de '+p.name,'Rega','Verifique a umidade do solo antes de regar. Intervalo: '+wateringInterval(p)+(wateringInterval(p)===1?' dia.':' dias.'),{wateringSchedule:true})
@@ -215,11 +225,11 @@ export function reconcileCultivationTasks(data, guides, today) {
     if (!hasProduced(p,guide) && !has(p,'harvest',t=>t.harvestStage!=='next')) {
       const date=phase==='harvesting' ? p.phaseSince||today : harvestForecast(p,guide)
       const perennial=isPerennial(p,guide)
-      add(p,'harvest',date,perennial?'Verificar primeira colheita de '+p.name:'Verificar previsão de colheita de '+p.name,'Colheita','Confira o ponto de colheita pelo desenvolvimento real do cultivo. A data é uma estimativa.',{harvestStage:'first'})
+      if(!perennial||date<=addDuration(today,6,'months')) add(p,'harvest',date,perennial?'Verificar primeira colheita de '+p.name:'Verificar previsão de colheita de '+p.name,'Colheita','Confira o ponto de colheita pelo desenvolvimento real do cultivo. A data é uma estimativa.',{harvestStage:'first'})
     }
     if (hasProduced(p,guide) && isPerennial(p,guide)) {
       const date=nextHarvestForecast(p,guide), anchor=latestHarvestDate(p,guide)
-      if (date && !has(p,'harvest',t=>t.harvestStage==='next' && t.harvestAnchorDate===anchor && taskBaseDate(t)===date))
+      if (date && date<=addDuration(today,6,'months') && !has(p,'harvest',t=>t.harvestStage==='next' && t.harvestAnchorDate===anchor && taskBaseDate(t)===date))
         add(p,'harvest',date,'Acompanhar próxima colheita de '+p.name,'Colheita','Estimativa calculada a partir da última colheita e do intervalo informado. Ajuste conforme a safra e as condições do cultivo.',{harvestStage:'next',harvestAnchorDate:anchor})
     }
   }
