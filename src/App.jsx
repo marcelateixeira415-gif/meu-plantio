@@ -68,7 +68,7 @@ function compressPlantPhoto(file) {
 
 const populationEvent = type => ['Morte de plantas','Reposição de mudas'].includes(type)
 function populationSummary(plant,care) {
-  const count=v=>v===''||v==null?null:Number(v)
+  const count=v=>v===''||v==null||!Number.isSafeInteger(Number(v))||Number(v)<0?null:Number(v)
   const initial=count(plant.initialQuantity)
   const base=count(plant.establishedQuantity)??(plant.populationUnit==='sementes'?count(plant.germinatedQuantity):['mudas','pés'].includes(plant.populationUnit)?initial:null)
   const events=care.filter(c=>Number(c.plantId)===Number(plant.id)&&populationEvent(c.type))
@@ -285,6 +285,7 @@ export default function App() {
   const savePlant = e => {
     e.preventDefault()
     if (!plantForm.name.trim()) return
+    if(editingId&&populationSummary({...plantForm,id:editingId},data.care).alive<0){window.alert('A quantidade informada é inferior às perdas registradas. Confira os registros.');return}
     const lot=lotDraft&&!editingId&&!duplicating?availableProductionLot(data,lotDraft.planId,lotDraft.index):null
     if(lotDraft&&!editingId&&!duplicating&&(!lot||!sameCrop(lot.plan,plantForm)||plantForm.plantedAt>todayISO())) {
       window.alert('Confira se o lote está disponível, se a cultura corresponde ao planejamento e se o plantio já ocorreu.');return
@@ -332,6 +333,8 @@ export default function App() {
     setModal('care')
   }
   const deleteCare = record => {
+    const candidate=deleteCareRecord(data,record.id)
+    if(candidate.plants.some(p=>populationSummary(p,candidate.care).alive<0)){window.alert('A exclusão deixaria o saldo de plantas negativo. Corrija primeiro os registros de morte.');return}
     if (window.confirm('Excluir este registro?')) setData(prev=>reconcilePopulation(deleteCareRecord(prev,record.id)))
   }
   const saveCare = e => {
@@ -346,6 +349,7 @@ export default function App() {
       const plant=data.plants.find(p=>Number(p.id)===Number(careForm.plantId))
       if(!plant||!Number.isSafeInteger(quantity)||careForm.date<plant.plantedAt){window.alert('Informe uma quantidade inteira e uma data válida.');return}
       const records=[...data.care.filter(c=>c.id!==editingCareId),{...careForm,quantity}]
+      if(data.plants.some(p=>populationSummary(p,records).alive<0)){window.alert('A alteração deixaria um saldo de plantas negativo.');return}
       if(populationSummary(plant,records).alive==null||populationSummary(plant,records).alive<0){window.alert('Informe a quantidade de plantas estabelecidas e confira o saldo de plantas vivas.');return}
     }
     setData(prev=>{
