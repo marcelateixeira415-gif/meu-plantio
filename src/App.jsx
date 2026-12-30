@@ -427,8 +427,8 @@ export default function App() {
     </header>
     <main>
       {tab === 'Início' && <Home plants={plants} tasks={todayTasks} overdue={overdueTasks} guides={cropGuides} onGo={setTab} onAdd={openNewPlant} onTask={toggleTask} onReschedule={id=>openReschedule([id])} onOpen={openPlant}/>}
-      {tab === 'Plantios' && <section>
-        <PageTitle eyebrow="SEU ESPAÇO VERDE" title="Meus plantios" subtitle="Acompanhe cada planta de perto."/>
+      {tab === 'Plantios' && <section className="cultivation-list-page">
+        <PageTitle eyebrow="GESTÃO DE CULTIVOS" title="Meus plantios" subtitle="Consulte seus cultivos e previsões."/>
         <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar planta ou local..."/></label>
         <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
         {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} guide={findGuide(cropGuides,p)} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
@@ -639,7 +639,7 @@ function PlantCard({plant,guide,onOpen,onWater}) {
   const produced=hasProduced(plant,guide)
   const nextHarvest = phaseOf(plant)==='finished'?null:produced?nextHarvestForecast(plant,guide):harvestForecast(plant,guide)
   return <article className="plant-card" onClick={onOpen} role="button" tabIndex="0" onKeyDown={e=>(e.key==='Enter'||e.key===' ')&&(e.preventDefault(),onOpen?.())}>
-    <div className="plant-emoji">🌱</div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}{perennial?' · Perene':''}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> {perennial?(produced?'Próxima colheita:':'Primeira colheita estimada:'):'Colheita estimada:'} {formatDate(nextHarvest)}</small>}</div>
+    <div className="plant-emoji" aria-hidden="true"><Sprout size={24}/></div><div className="plant-info"><b>{plant.name}</b><span>{plant.variety||'Meu cultivo'}{plant.location?' · '+plant.location:''}</span><small><Sprout size={13}/> {phaseLabel(plant)}{perennial?' · Perene':''}</small><small><CalendarDays size={13}/> Plantio em {formatDate(plant.plantedAt)}</small>{nextHarvest&&<small><Apple size={13}/> {perennial?(produced?'Próxima colheita:':'Primeira colheita estimada:'):'Colheita estimada:'} {formatDate(nextHarvest)}</small>}</div>
     {onWater&&<button className="plant-action" aria-label={"Registrar cuidado de "+plant.name} title="Registrar cuidado" onClick={e=>{e.stopPropagation();onWater()}}><Droplets size={17}/></button>}
   </article>
 }
@@ -656,8 +656,8 @@ function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,o
   const firstRecorded=harvests.map(c=>c.date).filter(Boolean).sort()[0]
   const next=nextHarvestForecast(plant,guide), produced=hasProduced(plant,guide), last=latestHarvestDate(plant,guide)
   const fullProduction=fullProductionForecast(plant,guide)
-  return <section><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
-    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:18,marginBottom:16}}/> : <div className="detail-emoji">🌱</div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
+  return <section className="cultivation-detail-page"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/> Voltar aos plantios</button>
+    <div className="detail-hero">{plant.photo ? <img src={plant.photo} alt={"Foto de "+plant.name} style={{width:"100%",maxHeight:240,objectFit:"cover",borderRadius:6,marginBottom:12}}/> : <div className="detail-emoji" aria-hidden="true"><Sprout size={30}/></div>}<span className="eyebrow">DETALHES DO CULTIVO</span><h1>{plant.name}</h1><p>{plant.variety||'Variedade não informada'}{plant.location?' · '+plant.location:''}</p><span className="status-pill">{phaseLabel(plant)}</span><small>{cycleLabels[cycle]}</small></div>
     {productionPlan&&<div className="detail-note"><b>Produção contínua · Lote {Number(plant.productionLotIndex)+1}</b><p>{productionPlan.cropName}</p><div className="production-actions"><button className="secondary-button" onClick={onOpenPlan}><CalendarDays size={16}/> Ver planejamento</button><button className="secondary-button" onClick={onUnlinkLot}>Desvincular lote</button></div></div>}
     <div className="detail-actions plant-detail-actions"><button onClick={onEdit}><Pencil size={16}/> Editar</button><button onClick={onDuplicate}><Copy size={16}/> Duplicar</button><button onClick={onCare}><Droplets size={16}/> Cuidado</button><button onClick={onTask}><CalendarPlus size={16}/> Tarefa</button><button onClick={onDiary}><BookOpen size={16}/> Diário</button><button onClick={onHarvest}><Apple size={16}/> Colheita</button><button onClick={onLoss}><AlertTriangle size={16}/> Perdas</button></div>
     <div className="detail-grid"><div><small>{plant.plantingMode==='nursery'?'Início da muda / sementeira':plant.plantingMode==='seedling'?'Data do transplantio':'Data do plantio'}</small><b>{formatDate(plant.plantedAt)}</b></div>
