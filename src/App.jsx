@@ -89,7 +89,7 @@ function reconcilePopulation(data) {
   return {...data,plants,tasks:data.tasks.filter(t=>t.done||!lost.has(String(t.plantId)))}
 }
 
-const emptyPlant = () => ({ initialQuantity:'', populationUnit:'mudas', germinatedQuantity:'', establishedQuantity:'', name:'', variety:'', plantingMode:'', propagationMethod:'unknown', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', harvestDurationUnit:'days', harvestAnchor:'', fullProductionAmount:'', fullProductionUnit:'years', fullProductionAnchor:'', cycleType:'auto', recurringHarvestAmount:'', recurringHarvestUnit:'months', alreadyProducing:false, previousHarvestDate:'', phase:'unknown', notes:'', photo:'' })
+const emptyPlant = () => ({ reviewMonths:6, initialQuantity:'', populationUnit:'mudas', germinatedQuantity:'', establishedQuantity:'', name:'', variety:'', plantingMode:'', propagationMethod:'unknown', sowingDate:'', plantedAt:todayISO(), location:'', wateringDays:'2', harvestDays:'', harvestDaysSource:'auto', harvestDurationUnit:'days', harvestAnchor:'', fullProductionAmount:'', fullProductionUnit:'years', fullProductionAnchor:'', cycleType:'auto', recurringHarvestAmount:'', recurringHarvestUnit:'months', alreadyProducing:false, previousHarvestDate:'', phase:'unknown', notes:'', photo:'' })
 export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
@@ -118,6 +118,7 @@ export default function App() {
   const [plantForm, setPlantForm] = useState(emptyPlant)
   const [careForm, setCareForm] = useState({ plantId:'', type:'Rega', date:todayISO(), notes:'', quantity:'', unit:'kg', reason:'' })
   const [editingCareId, setEditingCareId] = useState(null)
+  const [reviewForm,setReviewForm]=useState(null)
   const [taskForm, setTaskForm] = useState({ plantId:'', title:'', type:'Rega', date:todayISO(), notes:'' })
   const [diaryForm, setDiaryForm] = useState({ plantId:'', date:todayISO(), title:'', notes:'' })
   const [financeForm, setFinanceForm] = useState({ plantId:'', date:todayISO(), category:'Sementes', description:'', amount:'', notes:'' })
@@ -367,6 +368,14 @@ export default function App() {
   const toggleTask = id => {
     const task=data.tasks.find(t=>t.id===id)
     if (!task||task.dismissed||task.planPaused) return
+    if(taskKind(task)==='review'){
+      if(task.done)return
+      const plant=data.plants.find(p=>String(p.id)===String(task.plantId))
+      if(!plant||phaseOf(plant)==='finished')return
+      if(task.date>todayISO()){window.alert('Esta verificação ainda não está prevista para hoje.');return}
+      setReviewForm({taskId:id,plantId:plant.id,phase:phaseOf(plant),condition:'Normal',notes:''})
+      setModal('review');return
+    }
     if(task.productionPlanTask){
       if(!task.done) registerProductionLot({id:task.productionPlanId},task.productionLotIndex)
       return
@@ -377,6 +386,19 @@ export default function App() {
       if (!window.confirm('Você regou este plantio hoje? Confirme para registrar a rega. Se não foi necessário regar, use a opção de dispensar a tarefa.')) return
     }
     setData(prev=>completeCalendarTask(prev,id,todayISO()))
+  }
+  const saveReview=e=>{
+    e.preventDefault()
+    if(!reviewForm)return
+    const today=todayISO()
+    setData(prev=>{
+      const task=prev.tasks.find(t=>t.id===reviewForm.taskId&&!t.done&&taskKind(t)==='review')
+      const plant=prev.plants.find(p=>p.id===reviewForm.plantId)
+      if(!task||!plant||phaseOf(plant)==='finished')return prev
+      const record={id:nextRecordId(prev.care),plantId:plant.id,type:'Observação',date:today,createdAt:Date.now(),taskId:task.id,notes:'Acompanhamento: '+reviewForm.condition+' · Fase: '+(phases.find(([key])=>key===reviewForm.phase)?.[1]||'Não informada')+(reviewForm.notes.trim()?' · '+reviewForm.notes.trim():'')}
+      return {...prev,care:[record,...prev.care],plants:prev.plants.map(p=>p.id===plant.id?{...p,phase:reviewForm.phase,phaseSince:phaseOf(p)===reviewForm.phase?p.phaseSince||today:today}:p),tasks:prev.tasks.map(t=>t.id===task.id?{...t,done:true,reviewCompletedAt:today}:t)}
+    })
+    setModal('');setReviewForm(null)
   }
   const openReschedule = ids => {
     const draft=suggestRescheduling(data,ids,todayISO())
@@ -536,6 +558,7 @@ export default function App() {
         {propagationMethods.map(([key,label])=><option key={key} value={key}>{label}</option>)}
       </select><small>Escolha o material usado para iniciar o cultivo. Se não souber a origem, deixe como não informado ou selecione muda pronta.</small></label>
       {propagationOf(plantForm)==='seed' && ['seedling','nursery','other'].includes(plantForm.plantingMode) && <label>Data original da semeadura (opcional)<input type="date" value={plantForm.sowingDate || ''} max={plantForm.plantingMode==='seedling'?plantForm.plantedAt||undefined:undefined} onChange={e=>setPlantForm({...plantForm,sowingDate:e.target.value})}/><small>Informe somente se souber quando a semente foi semeada. Não será presumida a partir da data do cadastro.</small></label>}
+      {formCycle==='perennial'&&<label>Intervalo de acompanhamento (meses)<input required type="number" min="1" max="60" step="1" value={plantForm.reviewMonths??6} onChange={e=>setPlantForm({...plantForm,reviewMonths:e.target.value})}/><small>O calendário lembrará você de verificar a fase e o desenvolvimento.</small></label>}
       <label>Fase atual da planta<select required value={plantForm.phase||'unknown'} onChange={e=>setPlantForm({...plantForm,phase:e.target.value})}>{phases.filter(([key])=>(key!=='seed'||isSeedStage(plantForm))&&(key!=='betweenHarvests'||formCycle==='perennial'||plantForm.phase==='betweenHarvests')).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><small>Atualize a fase quando o cultivo avançar. As tarefas automáticas são ajustadas à fase informada.</small></label>
       <label>{plantForm.plantingMode === 'seedling' ? 'Data do transplantio para o local definitivo' : plantForm.plantingMode==='nursery'?'Data de início no viveiro ou sementeira':plantForm.plantingMode==='direct'&&propagationOf(plantForm)==='seed'?'Data da semeadura':'Data do plantio'}<input required type="date" max={lotDraft||findProductionPlan(data,plantForm.productionPlanId)?todayISO():undefined} value={plantForm.plantedAt} onChange={e=>setPlantForm({...plantForm,plantedAt:e.target.value})}/></label>
       <div className="form-two"><label>Quantidade plantada<input type="number" min="1" step="1" placeholder="Opcional" value={plantForm.initialQuantity??''} onChange={e=>setPlantForm({...plantForm,initialQuantity:e.target.value})}/></label><label>Unidade<select value={plantForm.populationUnit||'mudas'} onChange={e=>setPlantForm({...plantForm,populationUnit:e.target.value})}>{['sementes','mudas','pés','touceiras','covas'].map(u=><option key={u}>{u}</option>)}</select></label></div>
@@ -569,6 +592,12 @@ export default function App() {
       <label>Data<input required type="date" max={todayISO()} value={careForm.date} onChange={e=>setCareForm({...careForm,date:e.target.value})}/></label>
       <label>Observações<textarea rows="3" placeholder="O que foi feito?" value={careForm.notes} onChange={e=>setCareForm({...careForm,notes:e.target.value})}/></label>
       <button className="primary-button full-button" type="submit" disabled={!careForm.plantId}><Check size={18}/> Salvar registro</button>
+    </form></Modal>}
+    {modal==='review'&&reviewForm&&<Modal title="Acompanhamento do cultivo" eyebrow="VERIFICAÇÃO PERIÓDICA" onClose={()=>setModal('')}><form onSubmit={saveReview}>
+      <label>Fase atual<select value={reviewForm.phase} onChange={e=>setReviewForm({...reviewForm,phase:e.target.value})}>{phases.filter(([key])=>key!=='finished'&&(key!=='seed'||isSeedStage(data.plants.find(p=>p.id===reviewForm.plantId)||{}))).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Desenvolvimento<select value={reviewForm.condition} onChange={e=>setReviewForm({...reviewForm,condition:e.target.value})}>{['Normal','Atrasado','Problemas identificados'].map(v=><option key={v}>{v}</option>)}</select></label>
+      <label>Observações<textarea rows="3" value={reviewForm.notes} onChange={e=>setReviewForm({...reviewForm,notes:e.target.value})}/></label>
+      <button className="primary-button full-button" type="submit">Salvar acompanhamento</button>
     </form></Modal>}
     {modal==='reschedule' && <Modal title={rescheduleDraft.length>1?'Reprogramar tarefas':'Reprogramar tarefa'} eyebrow="CALENDÁRIO" onClose={()=>setModal('')}><form onSubmit={saveReschedule}>
       <p className="muted">Confira as novas datas antes de confirmar. Apenas os lembretes serão alterados; as previsões de cultivo e os registros de cuidados permanecem.</p>
