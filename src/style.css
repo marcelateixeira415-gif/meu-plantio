@@ -569,3 +569,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .cultivation-library-page .library-card-content p{border-color:#405746}
 :root[data-theme="dark"] .cultivation-library-page .library-entry-title span,:root[data-theme="dark"] .cultivation-library-page .library-summary span,:root[data-theme="dark"] .cultivation-library-page .library-chevron{color:#c2d1c5}
 :root[data-theme="dark"] .cultivation-library-page .library-plant-icon{color:#b4e4bd}
+
+/* Financeiro — resumo de gestão */
+.finance-page .finance-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.finance-page .finance-summary div{border-radius:6px;padding:14px;min-width:0}
+.finance-page .finance-summary b{font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.finance-page .finance-summary small{font-size:13px}
+.finance-page .finance-summary .finance-result{grid-column:1/-1;background:#183d30;color:#fff}
+.finance-page .finance-result small,.finance-page .finance-result b{color:#fff}
+.finance-page .finance-result.negative{background:#783b32}
+.finance-page .finance-result.neutral{background:#43534b}
+.finance-page .finance-result b{font-size:28px}
+.finance-page .detail-actions button{border-radius:6px;min-height:48px;font-size:14px}
+.finance-page .record-row{border:0;border-bottom:1px solid #dbe3dc;border-radius:0;background:transparent;padding:14px 2px;box-shadow:none}
+.finance-page .record-row b{font-size:15px}
+.finance-page .record-row small,.finance-page .record-row p{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.finance-page .record-icon,.finance-page .mini-action{border-radius:6px}
+.finance-page .mini-action{width:44px;height:44px}
+.finance-page .subheading{font-size:19px}
+:root[data-theme="dark"] .finance-page .record-row{background:transparent;border-color:#405746}
+:root[data-theme="dark"] .finance-page .finance-summary .finance-result{background:#28583a;color:#fff}
+:root[data-theme="dark"] .finance-page .finance-summary .finance-result.negative{background:#783b32}
+:root[data-theme="dark"] .finance-page .finance-summary .finance-result.neutral{background:#43534b}
