@@ -591,14 +591,14 @@ function CultivationLibrary({guides,ready,query,setQuery,category,setCategory,cu
     const matchesText = fold(item.name+' '+item.plantingMethod+' '+item.notes).includes(fold(query))
     return matchesText && (category === 'Todas' || item.category === category)
   })
-  return <section>
-    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Consulte referências de cultivo e os prazos disponíveis para seu calendário."/>
+  return <section className="cultivation-library-page">
+    <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Fichas técnicas, prazos e referências regionais."/>
     <div className="library-summary"><div><strong>{items.length || '—'}</strong><span>cultivos cadastrados</span></div><div><strong>{categories.length || '—'}</strong><span>grupos de cultivo</span></div></div>
     <div className="detail-note"><RegionSelector value={cultivationRegion} onChange={setCultivationRegion}/><p>{growingLocation(cultivationRegion)?'As fichas mostram referências disponíveis para o local selecionado.':'Escolha uma região ou um estado para consultar referências locais.'} A seleção não altera o calendário.</p></div>
     <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo ou observação..."/></label>
     <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas</option>{categories.map(item=><option key={item}>{item}</option>)}</select></label>
     {loadError && <p className="muted">Não foi possível carregar a biblioteca neste aparelho. Atualize o aplicativo e tente novamente.</p>}
-    <div className="library-results"><b>{filtered.length} {filtered.length===1?'resultado':'resultados'}</b>{filtered.map(item=><article className="library-card" key={item.id}><div className="library-plant-icon">🌱</div><div className="library-card-content"><b>{item.name}</b><span>{item.category}</span>
+    <div className="library-results"><b>{filtered.length} {filtered.length===1?'resultado':'resultados'}</b>{filtered.map(item=><details className="library-card" key={item.id}><summary className="library-entry-heading"><span className="library-plant-icon" aria-hidden="true"><Sprout size={22}/></span><span className="library-entry-title"><b>{item.name}</b><span>{item.category}</span></span><ChevronRight size={18} className="library-chevron"/></summary><div className="library-card-content">
       <p><strong>Tipo de cultivo (sugestão):</strong> {cycleLabels[cycleOf(item,item)]}</p>
       <p><strong>Como plantar:</strong> {item.plantingMethod || 'Não informado'}</p>
       <p><strong>Quantidade por cova:</strong> {item.amountPerHole || 'Não informado'}</p>
@@ -615,7 +615,7 @@ function CultivationLibrary({guides,ready,query,setQuery,category,setCategory,cu
       {item.sources && <p><strong>Para saber mais:</strong> {item.sources.split(/\r?\n|;\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\/\/[^\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">Consultar referência {index+1}</a> : <span key={index}>{source}</span> })}</p>}
       {!item.sources && <p><strong>Referência:</strong> Sem referência específica confirmada. Os valores originais são apenas indicativos.</p>}
       <RegionalRecommendation crop={item.name} location={cultivationRegion} compact/>
-    </div></article>)}</div>
+    </div></details>)}</div>
     {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
     <p className="muted library-note">Os prazos marcados com asterisco são referências indicativas e não são usados automaticamente. A frequência de rega é uma verificação da umidade, não uma ordem para regar. Os prazos variam conforme cultivar, clima e manejo.</p>
   </section>
