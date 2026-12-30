@@ -446,3 +446,30 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .regional-recommendation p{color:#e5eee6}
 :root[data-theme="dark"] .regional-recommendation a{color:#b9e1b9}
 :root[data-theme="dark"] .regional-reference{border-color:#405746}
+
+/* Painel inicial — identidade de gestão agrícola */
+.home-dashboard .welcome{background:#183d30;border-radius:8px;padding:20px;min-height:0;display:block}
+.home-dashboard .welcome .eyebrow{font-size:12px;letter-spacing:0;text-transform:capitalize;color:#d1e4d8}
+.home-dashboard .welcome h1{font-size:26px;font-weight:700;letter-spacing:-.5px;margin:8px 0}
+.home-dashboard .welcome p{font-size:14px;color:#e0ece4;max-width:none}
+.home-dashboard .stats{gap:8px;margin:12px 0 26px}
+.home-dashboard .stat-card{border-radius:6px;padding:14px 10px;grid-template-columns:30px minmax(0,1fr);column-gap:8px;box-shadow:none}
+.home-dashboard .stat-icon{width:30px;height:30px;border-radius:5px}
+.home-dashboard .stat-card strong{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.home-dashboard .stat-card small{font-size:12px;color:#53645a;line-height:1.35}
+.home-dashboard .section-heading{align-items:center;margin-bottom:8px}
+.home-dashboard .section-heading h2{font-size:19px;font-weight:700;margin:0}
+.home-dashboard .text-button{font-size:13px;min-height:44px}
+.home-dashboard .plant-list{gap:0}
+.home-dashboard .plant-card,.home-dashboard .task-row{border-radius:0;border:0;border-bottom:1px solid #dbe3dc;background:transparent;padding:14px 2px;box-shadow:none}
+.home-dashboard .plant-emoji{border-radius:6px}
+.home-dashboard .plant-info b,.home-dashboard .task-copy b{font-size:15px}
+.home-dashboard .plant-info span,.home-dashboard .plant-info small,.home-dashboard .task-copy span,.home-dashboard .task-copy small{font-size:13px;line-height:1.45;color:#53645a}
+.home-dashboard .plant-action{width:44px;height:44px;flex-basis:44px;border-radius:6px}
+.home-dashboard .task-heading{margin-top:26px}
+.home-dashboard .task-row.overdue{border-left:3px solid #a44d3c;padding-left:9px}
+.home-dashboard .empty{border-radius:6px}
+:root[data-theme="dark"] .home-dashboard .welcome{background:#183d30}
+:root[data-theme="dark"] .home-dashboard .plant-card,:root[data-theme="dark"] .home-dashboard .task-row{background:transparent;border-color:#405746}
+:root[data-theme="dark"] .home-dashboard .stat-card small,:root[data-theme="dark"] .home-dashboard .plant-info span,:root[data-theme="dark"] .home-dashboard .plant-info small,:root[data-theme="dark"] .home-dashboard .task-copy span,:root[data-theme="dark"] .home-dashboard .task-copy small{color:#c2d1c5}
+:root[data-theme="dark"] .home-dashboard .task-row.overdue{border-left-color:#ffc2b5}
