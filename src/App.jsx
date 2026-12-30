@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import ProductionPlanning from './ProductionPlanning.jsx'
+import { regions, growingLocation, normalizeGrowingLocation, regionalGuidance, locationStorageKey, zarcUrl } from './data/regionalGuidance.js'
 import { availableProductionLot, findProductionPlan, sameCrop, linkablePlants, linkProductionPlant, createProductionPlant, unlinkProductionPlant, updateProductionPlans, syncRegisteredLots, reconcileProductionTasks } from './production.js'
 import { cleanAutomaticTasks, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
 import { phases, phaseOf, phaseLabel, defaultPhase, propagationMethods, propagationOf, propagationLabel, isSeedStage, findGuide, harvestForecast, harvestForecastAnchor, harvestAnchors, harvestAnchorLabel, resolveHarvestAnchorDate, fullProductionDate, fullProductionForecast, nextHarvestForecast, hasProduced, latestHarvestDate, cycleOf, cycleLabels, durationUnits, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord, taskKind } from './cultivation.js'
@@ -67,6 +68,8 @@ export default function App() {
   const [data, setData] = useState(loadData)
   const [cropGuides, setCropGuides] = useState([])
   const [guidesReady, setGuidesReady] = useState(false)
+  const [cultivationRegion,setCultivationRegion] = useState(()=>normalizeGrowingLocation(localStorage.getItem(locationStorageKey)))
+  useEffect(()=>{ if(cultivationRegion)localStorage.setItem(locationStorageKey,cultivationRegion); else localStorage.removeItem(locationStorageKey) },[cultivationRegion])
   const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') === 'true')
   const [calendarToday,setCalendarToday]=useState(todayISO)
@@ -183,8 +186,9 @@ export default function App() {
         notificationQueue.current=notificationQueue.current.catch(()=>{}).then(()=>replaceCalendarNotifications(LocalNotifications,[],false))
         await notificationQueue.current
       }
-      ;['meu-plantio-dados-v2','meu-plantio-plants','meu-plantio-notification-time','meu-plantio-notifications-enabled'].forEach(key => localStorage.removeItem(key))
+      ;['meu-plantio-dados-v2','meu-plantio-plants','meu-plantio-notification-time','meu-plantio-notifications-enabled',locationStorageKey].forEach(key => localStorage.removeItem(key))
       setData({ plants:[], care:[], tasks:[], diary:[], expenses:[], revenues:[], productionPlans:[] })
+      setCultivationRegion('')
       setNotificationTime('08:00')
       setNotificationsEnabled(false)
       setSelectedId(null)
@@ -196,7 +200,7 @@ export default function App() {
   }
   const exportBackup = async () => {
     try {
-      const backup = { app:'Meu Plantio', formatVersion:2, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled } }
+      const backup = { app:'Meu Plantio', formatVersion:2, exportedAt:new Date().toISOString(), data, preferences:{ notificationTime, notificationsEnabled, cultivationRegion } }
       const json = JSON.stringify(backup,null,2)
       const filename = 'meu-plantio-backup-'+todayISO()+'.json'
       if (Capacitor.isNativePlatform()) {
@@ -234,6 +238,7 @@ export default function App() {
         localStorage.setItem(STORAGE_KEY,JSON.stringify(safeData))
         if (backup.preferences?.notificationTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(backup.preferences.notificationTime)) setNotificationTime(backup.preferences.notificationTime)
         if (typeof backup.preferences?.notificationsEnabled === 'boolean') setNotificationsEnabled(backup.preferences.notificationsEnabled)
+        if (backup.preferences && Object.prototype.hasOwnProperty.call(backup.preferences,'cultivationRegion')) setCultivationRegion(normalizeGrowingLocation(backup.preferences.cultivationRegion))
         setData(safeData); setSelectedId(null); setModal('')
         window.alert('Backup restaurado. Confira seus plantios e registros.')
       } catch(error) { window.alert('Este arquivo não parece ser um backup válido do Meu Plantio. Seus dados atuais foram mantidos.') }
@@ -429,7 +434,7 @@ export default function App() {
         <div className="filter-row"><Filter size={15}/>{['Todas','Ativos','Finalizados'].map(f=><button key={f} className={filter===f?'selected':''} onClick={()=>setFilter(f)}>{f}</button>)}</div>
         {visiblePlants.length ? <div className="plant-list">{visiblePlants.map(p=><PlantCard key={p.id} plant={p} guide={findGuide(cropGuides,p)} onOpen={()=>openPlant(p.id)} onWater={()=>openCare(p.id)}/>)}</div> : <Empty onAdd={openNewPlant}/>}
       </section>}
-      {tab === 'Detalhes' && selectedPlant && <PlantDetails plant={selectedPlant} productionPlan={findProductionPlan(data,selectedPlant.productionPlanId)} onOpenPlan={()=>setTab('Produção contínua')} onUnlinkLot={()=>unlinkLot(selectedId)} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
+      {tab === 'Detalhes' && selectedPlant && <PlantDetails cultivationRegion={cultivationRegion} onRegionSettings={()=>setTab('Configurações')} plant={selectedPlant} productionPlan={findProductionPlan(data,selectedPlant.productionPlanId)} onOpenPlan={()=>setTab('Produção contínua')} onUnlinkLot={()=>unlinkLot(selectedId)} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
       {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
       {tab === 'Cuidados' && <section><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registre o que você fez pelas suas plantas."/>
         <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
@@ -451,23 +456,24 @@ export default function App() {
       </section>}
       {tab === 'Financeiro' && <section><PageTitle eyebrow="GESTÃO DO CULTIVO" title="Financeiro" subtitle="Veja quanto cada cultivo custou, quanto rendeu e o resultado."/>
       {(() => { const expenses=data.expenses||[], revenues=data.revenues||[]; const totalCost=expenses.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalRevenue=revenues.reduce((sum,item)=>sum+Number(item.amount||0),0); const totalResult=totalRevenue-totalCost; const byPlant=plants.map(plant=>{const cost=expenses.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);const revenue=revenues.filter(x=>Number(x.plantId)===Number(plant.id)).reduce((s,x)=>s+Number(x.amount||0),0);return {plant,cost,revenue,result:revenue-cost}}).filter(x=>x.cost||x.revenue);const generalCost=expenses.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);const generalRevenue=revenues.filter(x=>!x.plantId).reduce((s,x)=>s+Number(x.amount||0),0);return <><div className="detail-grid"><div><small>Total de gastos</small><b>{formatMoney(totalCost)}</b></div><div><small>Receitas</small><b>{formatMoney(totalRevenue)}</b></div><div><small>Resultado geral</small><b>{formatMoney(totalResult)}</b></div></div><p className="muted">Resultado = receitas menos gastos registrados. Lançamentos gerais também entram no resultado geral.</p><div className="detail-actions"><button onClick={openExpense}><Plus size={16}/> Registrar gasto</button><button onClick={openRevenue}><Plus size={16}/> Registrar receita</button></div><h2 className="subheading">Resultado por cultivo</h2>{byPlant.length?byPlant.map(item=><article className="record-row" key={item.plant.id}><span className="record-icon"><Sprout size={17}/></span><div><b>{item.plant.name}</b><small>Gastos: {formatMoney(item.cost)} · Receitas: {formatMoney(item.revenue)}</small><p><strong>Resultado: {formatMoney(item.result)}</strong>{item.revenue>0?' · Margem: '+(item.result/item.revenue*100).toFixed(1).replace('.',',')+'%':''}</p></div></article>):<p className="muted">Associe gastos e receitas a um plantio para acompanhar o resultado de cada cultivo.</p>}{(generalCost||generalRevenue)>0&&<p className="muted">Lançamentos gerais (sem plantio): gastos {formatMoney(generalCost)} · receitas {formatMoney(generalRevenue)} · resultado {formatMoney(generalRevenue-generalCost)}.</p>}<h2 className="subheading">Gastos registrados</h2>{expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||item.category} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+item.category+' · '+formatMoney(item.amount)} onEdit={()=>editExpense(item)} onDelete={()=>deleteExpense(item.id)}/>):<p className="muted">Seus gastos com sementes, adubos e materiais aparecerão aqui.</p>}<h2 className="subheading">Receitas das colheitas</h2>{revenues.length?revenues.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><FinanceRecord key={item.id} title={item.description||'Receita'} date={item.date} description={(plants.find(p=>Number(p.id)===Number(item.plantId))?.name||'Geral')+' · '+formatMoney(item.amount)+(item.quantity?' · '+item.quantity+' colhido(s)':'')} onEdit={()=>editRevenue(item)} onDelete={()=>deleteRevenue(item.id)}/>):<p className="muted">Registre aqui o dinheiro recebido com suas colheitas.</p>}</>})()}</section>}
-      {tab === 'Biblioteca' && <CultivationLibrary guides={cropGuides} ready={guidesReady} query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
+      {tab === 'Biblioteca' && <CultivationLibrary cultivationRegion={cultivationRegion} setCultivationRegion={setCultivationRegion} guides={cropGuides} ready={guidesReady} query={libraryQuery} setQuery={setLibraryQuery} category={libraryCategory} setCategory={setLibraryCategory}/>}
       {tab === 'Produção contínua' && <ProductionPlanning plans={data.productionPlans || []} plants={plants} tasks={data.tasks} care={data.care} cropGuides={cropGuides} onSave={plan=>setData(prev=>updateProductionPlans(prev,[plan,...(prev.productionPlans||[])]))} onUpdate={plans=>setData(prev=>updateProductionPlans(prev,plans))} onRegisterLot={registerProductionLot} onOpenPlant={openPlant}/>}
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
         <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
+        <div className="detail-note"><b>Região de cultivo</b><RegionSelector value={cultivationRegion} onChange={setCultivationRegion}/><p>Escolha a região ou o estado onde cultiva. A escolha é opcional, fica neste aparelho e não usa GPS.</p></div>
         <div className="detail-note"><b>Notificações de cuidados</b><p>Receba um resumo dos cuidados e tarefas no dia programado, no horário escolhido.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações do calendário</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>{if(e.target.value)setNotificationTime(e.target.value)}}/></label><p className="muted">As verificações recorrentes de rega são programadas para os próximos 60 dias e renovadas ao abrir o app. O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
         <div className="detail-note"><b>Backup dos seus dados</b><p>Seus plantios, fotos, cuidados, colheitas, perdas, tarefas, diário, gastos, receitas e planejamentos de produção contínua ficam armazenados neste aparelho. Exporte uma cópia para guardar em outro local.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label className="settings-label">Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar.</p></div>
         <div className="detail-note"><b>Privacidade e dados</b><p>Consulte como o Meu Plantio utiliza e armazena as informações inseridas no aplicativo.</p><button className="secondary-button full-button" onClick={()=>setTab('Privacidade')}>Ler Política de Privacidade</button><p className="muted">Você também pode apagar todos os dados armazenados localmente neste aparelho.</p><button className="danger-button" onClick={deleteAllLocalData}><Trash2 size={16}/> Apagar todos os meus dados</button></div>
         <button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
-      {tab === 'Privacidade' && <section><PageTitle eyebrow="SEUS DADOS" title="Política de Privacidade" subtitle="Meu Plantio — atualizada em 28 de dezembro de 2026."/>
+      {tab === 'Privacidade' && <section><PageTitle eyebrow="SEUS DADOS" title="Política de Privacidade" subtitle="Meu Plantio — atualizada em 29 de dezembro de 2026."/>
         <div className="detail-note"><b>1. Quem é responsável</b><p>Esta política se aplica ao aplicativo Meu Plantio. O canal de atendimento e solicitações sobre privacidade é a página de suporte do projeto no GitHub: github.com/marcelateixeira415-gif/meu-plantio/issues.</p></div>
-        <div className="detail-note"><b>2. Quais informações são usadas</b><p>O aplicativo permite que você registre nome e variedade dos cultivos, datas, locais, observações, fotos, tarefas, registros de cuidados, colheitas e perdas, diário, despesas, receitas e planejamentos de produção contínua. Esses dados são inseridos por você e ficam armazenados localmente no espaço de dados do aplicativo no aparelho.</p></div>
+        <div className="detail-note"><b>2. Quais informações são usadas</b><p>O aplicativo permite que você registre nome e variedade dos cultivos, datas, locais, observações, fotos, tarefas, registros de cuidados, colheitas e perdas, diário, despesas, receitas e planejamentos de produção contínua. Você também pode escolher uma região ou UF de cultivo, sem uso do GPS. Esses dados são inseridos por você e ficam armazenados localmente no espaço de dados do aplicativo no aparelho.</p></div>
         <div className="detail-note"><b>3. Como os dados são utilizados</b><p>As informações são utilizadas para exibir e organizar seus plantios, calendário, lembretes e controles pessoais. O aplicativo não exige criação de conta e não oferece sincronização em nuvem. O projeto não utiliza anúncios nem ferramentas de análise de uso integradas ao aplicativo.</p></div>
         <div className="detail-note"><b>4. Compartilhamento, fotos e notificações</b><p>O aplicativo não envia seus registros para um servidor próprio. Ao exportar um backup, você escolhe no seletor de compartilhamento do Android onde salvar ou com quem compartilhar o arquivo. Fotos escolhidas por você são processadas no aparelho e guardadas junto aos registros. As notificações são locais e só são ativadas se você conceder permissão.</p><p>O aplicativo pode apresentar links para fontes externas de informação. Ao abrir um link, você sai do ambiente do aplicativo e passa a estar sujeito às práticas do site visitado.</p></div>
         <div className="detail-note"><b>5. Armazenamento, segurança e retenção</b><p>Os registros permanecem no armazenamento local do aplicativo até que você os exclua, apague os dados do aplicativo ou desinstale o app. Não existe cópia remota mantida pelo Meu Plantio. Como o armazenamento é local, proteja o aparelho e mantenha backups em local seguro. A segurança de arquivos exportados depende do local e do serviço escolhido por você.</p></div>
         <div className="detail-note"><b>6. Seus controles e exclusão</b><p>Você pode exportar e restaurar uma cópia em Configurações. A opção “Apagar todos os meus dados” remove os registros locais do aplicativo e cancela os lembretes pendentes. A exclusão não apaga cópias de backup que você tenha salvo ou compartilhado fora do aplicativo; essas cópias devem ser excluídas diretamente do local onde foram guardadas.</p></div>
         <div className="detail-note"><b>7. Crianças e adolescentes</b><p>O Meu Plantio não solicita dados pessoais para criar uma conta. Se um responsável identificar que informações foram compartilhadas voluntariamente em um canal externo de suporte, poderá solicitar orientação pelo canal de contato indicado nesta política.</p></div>
-        <div className="detail-note"><b>8. Alterações e contato</b><p>Esta política poderá ser atualizada para refletir mudanças no aplicativo. A versão vigente ficará disponível nesta tela e na página pública do projeto. Para dúvidas ou solicitações relacionadas à privacidade, use github.com/marcelateixeira415-gif/meu-plantio/issues.</p><p className="muted">Versão 1.2 · Atualizada em 28 de dezembro de 2026.</p><p><a href="https://github.com/marcelateixeira415-gif/meu-plantio/blob/main/public/politica-de-privacidade.html" target="_blank" rel="noopener noreferrer">Abrir a versão pública desta política</a></p></div>
+        <div className="detail-note"><b>8. Alterações e contato</b><p>Esta política poderá ser atualizada para refletir mudanças no aplicativo. A versão vigente ficará disponível nesta tela e na página pública do projeto. Para dúvidas ou solicitações relacionadas à privacidade, use github.com/marcelateixeira415-gif/meu-plantio/issues.</p><p className="muted">Versão 1.3 · Atualizada em 29 de dezembro de 2026.</p><p><a href="https://github.com/marcelateixeira415-gif/meu-plantio/blob/main/public/politica-de-privacidade.html" target="_blank" rel="noopener noreferrer">Abrir a versão pública desta política</a></p></div>
         <button className="primary-button full-button" onClick={()=>setTab('Configurações')}>Voltar às configurações</button></section>}
       {tab === 'Apoiar o projeto' && <SupportProject/>}
     </main>
@@ -561,7 +567,23 @@ export default function App() {
 }
 
 
-function CultivationLibrary({guides,ready,query,setQuery,category,setCategory}) {
+function RegionSelector({value,onChange}) {
+  return <label className="settings-label">Onde você cultiva?<select value={value} onChange={e=>onChange(normalizeGrowingLocation(e.target.value))}>
+    <option value="">Não informar</option>
+    <optgroup label="Regiões do Brasil">{regions.map(region=><option key={region.code} value={region.code}>{region.label}</option>)}</optgroup>
+    {regions.map(region=><optgroup key={region.code} label={'Estados · '+region.label}>{region.states.map(([code,label])=><option key={code} value={code}>{label}</option>)}</optgroup>)}
+  </select></label>
+}
+function RegionalRecommendation({crop,location,compact=false,onSettings}) {
+  const {location:chosen,recommendations}=regionalGuidance(crop,location)
+  if(!chosen)return compact?null:<div className="detail-note"><b>Orientações regionais</b><p>Escolha a região de cultivo para consultar orientações disponíveis.</p><button className="secondary-button" onClick={onSettings}>Escolher região</button></div>
+  return <details className={'regional-recommendation'+(compact?' compact':'')}><summary>Orientações regionais{recommendations.length?' · '+recommendations.length+' referência(s)':''}</summary>
+    <p><strong>Local selecionado:</strong> {chosen.label}</p>
+    {recommendations.length?recommendations.map((item,index)=><div key={index} className="regional-reference"><p><strong>{item.scope}</strong></p><p>{item.text}</p><a href={item.url} target="_blank" rel="noopener noreferrer">Consultar fonte · {item.source}</a></div>):<p>Sem orientação regional específica confirmada para este cultivo na região selecionada. Consulte a assistência técnica local.</p>}
+    <p>Considere o município, a cultivar, o solo e as condições do local. As referências não alteram suas tarefas ou previsões automaticamente.</p><p><a href={zarcUrl} target="_blank" rel="noopener noreferrer">Consultar o ZARC (quando disponível para a cultura)</a></p>
+  </details>
+}
+function CultivationLibrary({guides,ready,query,setQuery,category,setCategory,cultivationRegion,setCultivationRegion}) {
   const items=useMemo(()=>guides.map((row,index)=>({...row,id:String(index+1),category:row.group})),[guides])
   const loadError=ready&&!items.length
   const categories = [...new Set(items.map(item => item.category).filter(Boolean))]
@@ -573,6 +595,7 @@ function CultivationLibrary({guides,ready,query,setQuery,category,setCategory}) 
   return <section>
     <PageTitle eyebrow="GUIA DE CULTIVO" title="Biblioteca de plantas" subtitle="Consulte referências de cultivo e os prazos disponíveis para seu calendário."/>
     <div className="library-summary"><div><strong>{items.length || '—'}</strong><span>cultivos cadastrados</span></div><div><strong>{categories.length || '—'}</strong><span>grupos de cultivo</span></div></div>
+    <div className="detail-note"><RegionSelector value={cultivationRegion} onChange={setCultivationRegion}/><p>{growingLocation(cultivationRegion)?'As fichas mostram referências disponíveis para o local selecionado.':'Escolha uma região ou um estado para consultar referências locais.'} A seleção não altera o calendário.</p></div>
     <label className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar cultivo ou observação..."/></label>
     <label className="library-filter">Categoria<select value={category} onChange={e=>setCategory(e.target.value)}><option value="Todas">Todas</option>{categories.map(item=><option key={item}>{item}</option>)}</select></label>
     {loadError && <p className="muted">Não foi possível carregar a biblioteca neste aparelho. Atualize o aplicativo e tente novamente.</p>}
@@ -592,6 +615,7 @@ function CultivationLibrary({guides,ready,query,setQuery,category,setCategory}) 
       {item.sourceStatus==='geral'&&<p className="muted">Referência geral de hortas; os valores individuais ainda precisam de confirmação.</p>}
       {item.sources && <p><strong>Para saber mais:</strong> {item.sources.split(/\r?\n|;\s*/).filter(Boolean).map((source,index) => { const url = source.match(/https?:\/\/[^\s]+/); return url ? <a key={index} href={url[0]} target="_blank" rel="noreferrer">Consultar referência {index+1}</a> : <span key={index}>{source}</span> })}</p>}
       {!item.sources && <p><strong>Referência:</strong> Sem referência específica confirmada. Os valores originais são apenas indicativos.</p>}
+      <RegionalRecommendation crop={item.name} location={cultivationRegion} compact/>
     </div></article>)}</div>
     {!filtered.length && !loadError && <div className="empty"><b>{items.length ? 'Nenhum cultivo encontrado' : 'Carregando biblioteca...'}</b><p>{items.length ? 'Tente outro nome ou categoria.' : 'Os cultivos serão exibidos em instantes.'}</p></div>}
     <p className="muted library-note">Os prazos marcados com asterisco são referências indicativas e não são usados automaticamente. A frequência de rega é uma verificação da umidade, não uma ordem para regar. Os prazos variam conforme cultivar, clima e manejo.</p>
@@ -626,7 +650,7 @@ function AnchorField({label,value,onChange,plant}) {
     {value==='registered'&&<option value="registered">Data cadastrada (regra anterior)</option>}
   </select><small>{resolveHarvestAnchorDate(plant,value)?'Data inicial: '+formatDate(resolveHarvestAnchorDate(plant,value)):'Sem data inicial confirmada. A previsão ficará pendente até informar o marco e sua data.'}</small></label>
 }
-function PlantDetails({plant,productionPlan,onOpenPlan,onUnlinkLot,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone,onReschedule}) {
+function PlantDetails({plant,cultivationRegion,onRegionSettings,productionPlan,onOpenPlan,onUnlinkLot,guide,care,diary,tasks,onHarvest,onLoss,onEditCare,onDeleteCare,onBack,onEdit,onDuplicate,onDelete,onCare,onTask,onDiary,onTaskDone,onReschedule}) {
   const harvest = phaseOf(plant)==='finished'?null:harvestForecast(plant,guide)
   const harvests=care.filter(c=>c.type==='Colheita'), losses=care.filter(c=>c.type==='Perda')
   const cycle=cycleOf(plant,guide), perennial=cycle==='perennial'
@@ -643,6 +667,7 @@ function PlantDetails({plant,productionPlan,onOpenPlan,onUnlinkLot,guide,care,di
       <div><small>Marco da previsão de colheita</small><b>{harvestAnchorLabel(harvestForecastAnchor(plant,guide))}</b></div>{perennial&&plant.fullProductionAmount&&<div><small>Marco da produção plena</small><b>{harvestAnchorLabel(plant.fullProductionAnchor??'registered')}</b></div>}
       <div><small>Intervalo de rega</small><b>{wateringIntervalText(plant.wateringDays)}</b></div><div><small>Última rega</small><b>{formatDate(plant.lastWatered)}</b></div></div>
     {perennial&&phaseOf(plant)!=='finished'&&<div className="detail-note"><b>Cultivo perene</b><p>O plantio continua ativo entre as safras. {produced?(next?'A próxima previsão considera a última colheita e o intervalo informado.':'Informe a data da última colheita e o intervalo em Editar ou registre uma colheita, se quiser uma nova previsão automática.'):(harvest?'A primeira colheita é uma estimativa.':'Defina um prazo para a primeira colheita em Editar, caso conheça a data de produção.')}</p>{guide?.harvest&&<p>Referência da biblioteca ({guide.name}): {guide.harvest}.</p>}</div>}
+    <RegionalRecommendation crop={guide?.name||plant.name} location={cultivationRegion} onSettings={onRegionSettings}/>
     {plant.notes&&<div className="detail-note"><b>Observações</b><p>{plant.notes}</p></div>}
     <ProductionHistory title="Colheitas" records={harvests} onAdd={onHarvest} onEdit={onEditCare} onDelete={onDeleteCare}/>
     <ProductionHistory title="Perdas" records={losses} onAdd={onLoss} onEdit={onEditCare} onDelete={onDeleteCare}/>

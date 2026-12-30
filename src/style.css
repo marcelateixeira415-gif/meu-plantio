@@ -434,3 +434,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .production-linked .text-button{justify-self:start;padding:4px 0;min-height:30px}
 .production-lot:has(.production-linked){align-items:flex-start}
 :root[data-theme="dark"] .production-linked{background:#2c4534;color:#e5eee6}
+
+/* Consulta local: cores herdam o tema e independem de permissões de localização. */
+.regional-recommendation{margin:14px 0;padding:14px;border:1px solid #dce6d8;border-radius:14px;background:#f2f5e9;color:#203329;min-width:0;overflow-wrap:anywhere}
+.regional-recommendation.compact{margin:6px 0;padding:10px}
+.regional-recommendation summary{cursor:pointer;font-weight:700;font-size:14px;line-height:1.5}
+.regional-recommendation p{font-size:13px;line-height:1.55;margin:8px 0;color:inherit}
+.regional-recommendation a{font-size:13px;color:#28583a;text-decoration:underline}
+.regional-reference{border-bottom:1px solid #dce6d8;padding-bottom:10px;margin-bottom:10px}
+:root[data-theme="dark"] .regional-recommendation{background:#263a2c;border-color:#405746;color:#e5eee6}
+:root[data-theme="dark"] .regional-recommendation p{color:#e5eee6}
+:root[data-theme="dark"] .regional-recommendation a{color:#b9e1b9}
+:root[data-theme="dark"] .regional-reference{border-color:#405746}
