@@ -473,3 +473,41 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .home-dashboard .plant-card,:root[data-theme="dark"] .home-dashboard .task-row{background:transparent;border-color:#405746}
 :root[data-theme="dark"] .home-dashboard .stat-card small,:root[data-theme="dark"] .home-dashboard .plant-info span,:root[data-theme="dark"] .home-dashboard .plant-info small,:root[data-theme="dark"] .home-dashboard .task-copy span,:root[data-theme="dark"] .home-dashboard .task-copy small{color:#c2d1c5}
 :root[data-theme="dark"] .home-dashboard .task-row.overdue{border-left-color:#ffc2b5}
+
+/* Gestão de cultivos — listas e ficha técnica */
+.plant-emoji{color:#28583a}
+.cultivation-list-page .page-title h1{font-weight:700;letter-spacing:-.5px}
+.cultivation-list-page .page-title .eyebrow{font-size:11px;letter-spacing:.7px}
+.cultivation-list-page .page-title p{font-size:14px}
+.cultivation-list-page .search{border-radius:6px;min-height:48px}
+.cultivation-list-page .search input{font-size:15px;min-width:0}
+.cultivation-list-page .filter-row button{border-radius:6px;min-height:44px;font-size:13px}
+.cultivation-list-page .plant-list{gap:0}
+.cultivation-list-page .plant-card{border:0;border-bottom:1px solid #dbe3dc;border-radius:0;background:transparent;padding:15px 2px;box-shadow:none}
+.cultivation-list-page .plant-emoji{border-radius:6px}
+.cultivation-list-page .plant-info b{font-size:16px}
+.cultivation-list-page .plant-info span,.cultivation-list-page .plant-info small{font-size:13px;line-height:1.45;color:#53645a}
+.cultivation-list-page .plant-action{width:44px;height:44px;flex-basis:44px;border-radius:6px}
+.cultivation-detail-page .back-button{min-height:44px;font-size:14px}
+.cultivation-detail-page .detail-hero{background:#183d30;border-radius:8px;text-align:left;justify-items:start;padding:20px;gap:8px}
+.cultivation-detail-page .detail-emoji{width:48px;height:48px;border-radius:6px;margin:0}
+.cultivation-detail-page .detail-hero .eyebrow{color:#d1e4d8;font-size:11px}
+.cultivation-detail-page .detail-hero h1{font-size:27px;font-weight:700}
+.cultivation-detail-page .detail-hero p{font-size:14px}
+.cultivation-detail-page .status-pill{border-radius:4px;font-size:12px}
+.cultivation-detail-page .detail-actions button{border-radius:6px;min-height:56px;font-size:13px}
+.cultivation-detail-page .detail-grid{gap:0;border-top:1px solid #dbe3dc}
+.cultivation-detail-page .detail-grid div{border:0;border-bottom:1px solid #dbe3dc;border-radius:0;background:transparent;padding:13px 8px}
+.cultivation-detail-page .detail-grid small{font-size:13px;color:#53645a}
+.cultivation-detail-page .detail-grid b{font-size:15px;line-height:1.4}
+.cultivation-detail-page .detail-note,.cultivation-detail-page .regional-recommendation,.cultivation-detail-page .production-totals div{border-radius:6px}
+.cultivation-detail-page .detail-note b{font-size:15px}
+.cultivation-detail-page .detail-note p{font-size:14px}
+.cultivation-detail-page .record-row,.cultivation-detail-page .task-row,.cultivation-detail-page .diary-card{border-radius:0;border:0;border-bottom:1px solid #dbe3dc;background:transparent}
+.cultivation-detail-page .record-row b,.cultivation-detail-page .task-copy b,.cultivation-detail-page .diary-card b{font-size:15px}
+.cultivation-detail-page .record-row small,.cultivation-detail-page .record-row p,.cultivation-detail-page .task-copy span,.cultivation-detail-page .task-copy small{font-size:13px}
+:root[data-theme="dark"] .plant-emoji{color:#b4e4bd}
+:root[data-theme="dark"] .cultivation-list-page .plant-card,:root[data-theme="dark"] .cultivation-detail-page .detail-grid,:root[data-theme="dark"] .cultivation-detail-page .detail-grid div,:root[data-theme="dark"] .cultivation-detail-page .record-row,:root[data-theme="dark"] .cultivation-detail-page .task-row,:root[data-theme="dark"] .cultivation-detail-page .diary-card{background:transparent;border-color:#405746}
+:root[data-theme="dark"] .cultivation-list-page .plant-info span,:root[data-theme="dark"] .cultivation-list-page .plant-info small,:root[data-theme="dark"] .cultivation-detail-page .detail-grid small{color:#c2d1c5}
+:root[data-theme="dark"] .cultivation-detail-page .detail-grid b{color:#e5eee6}
+@media(max-width:360px){.cultivation-detail-page .detail-grid{grid-template-columns:1fr}}
