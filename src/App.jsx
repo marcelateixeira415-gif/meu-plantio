@@ -624,15 +624,15 @@ function CultivationLibrary({guides,ready,query,setQuery,category,setCategory,cu
 function PageTitle({eyebrow,title,subtitle}) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div> }
 function Home({plants,tasks,overdue,guides,onGo,onAdd,onTask,onReschedule,onOpen}) {
   const next = [...overdue,...tasks].slice(0,3)
-  return <>
-    <section className="welcome"><div><span className="eyebrow">{new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</span><h1>Olá! Como está<br/>sua plantação?</h1><p>Um pouquinho de cuidado faz tudo crescer.</p></div><div className="sun-art"><Sun size={34}/><span>☘</span></div></section>
-    <section className="stats"><div className="stat-card"><span className="stat-icon green"><Sprout size={18}/></span><strong>{plants.filter(p=>p.status!=='Finalizado').length}</strong><small>Plantios ativos</small></div><div className="stat-card"><span className="stat-icon blue"><Droplets size={18}/></span><strong>{tasks.length+overdue.length}</strong><small>Tarefas para hoje</small></div></section>
-    <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Seus plantios</h2></div><button className="text-button" onClick={()=>onGo('Plantios')}>Ver todos <ChevronRight size={16}/></button></div>
-    {plants.length?<div className="plant-list">{plants.filter(p=>p.status!=='Finalizado').slice(0,3).map(p=><PlantCard key={p.id} plant={p} guide={findGuide(guides,p)} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
-    <section className="tip"><div className="tip-icon"><Sun size={20}/></div><div><b>Dica do dia</b><p>Observe suas plantas diariamente. Folhas, solo e iluminação ajudam a identificar o que elas precisam.</p></div></section>
-    <div className="section-heading task-heading"><div><span className="eyebrow">ORGANIZAÇÃO</span><h2>Cuidados próximos</h2></div><button className="text-button" onClick={()=>onGo('Calendário')}>Agenda <ChevronRight size={16}/></button></div>
+  const active = plants.filter(p=>p.status!=='Finalizado')
+  return <section className="home-dashboard">
+    <section className="welcome"><div><span className="eyebrow">{new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</span><h1>Painel de cultivo</h1><p>Acompanhe seus plantios e atividades.</p></div></section>
+    <section className="stats"><div className="stat-card"><span className="stat-icon green"><Sprout size={18}/></span><strong>{active.length}</strong><small>Plantios ativos</small></div><div className="stat-card"><span className="stat-icon blue"><Droplets size={18}/></span><strong>{tasks.length+overdue.length}</strong><small>Tarefas pendentes</small></div></section>
+    <div className="section-heading"><div><h2>Seus plantios</h2></div><button className="text-button" onClick={()=>onGo('Plantios')}>Ver todos <ChevronRight size={16}/></button></div>
+    {active.length?<div className="plant-list">{active.slice(0,3).map(p=><PlantCard key={p.id} plant={p} guide={findGuide(guides,p)} onOpen={()=>onOpen(p.id)} onWater={()=>onGo('Cuidados')}/>)}</div>:<Empty onAdd={onAdd}/>}
+    <div className="section-heading task-heading"><div><h2>Tarefas pendentes</h2></div><button className="text-button" onClick={()=>onGo('Calendário')}>Agenda <ChevronRight size={16}/></button></div>
     {next.length?next.map(t=><TaskRow key={t.id} task={t} plantName="Tarefa" onToggle={onTask} onReschedule={onReschedule}/>):<p className="muted">Nenhuma tarefa pendente para hoje. Você pode organizar sua rotina na agenda.</p>}
-  </>
+  </section>
 }
 function PlantCard({plant,guide,onOpen,onWater}) {
   const perennial=cycleOf(plant,guide)==='perennial'
