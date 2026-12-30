@@ -1,3 +1,4 @@
+import { nextWateringDate, wateringInterval } from './calendar.js'
 import { cleanAutomaticTasks, isAutomaticHarvest, nextRecordId } from './plantHelpers.js'
 
 export const phases = [
@@ -150,12 +151,15 @@ export function reconcileCultivationTasks(data, guides, today) {
   const linked = new Set(data.care.filter(c=>c.taskId!=null).map(c=>c.taskId))
   const guideFor = p=>findGuide(guides,p)
   const byPlant = new Map(data.plants.map(p=>[String(p.id),p]))
+  const waterDates=new Map(data.plants.map(p=>[String(p.id),nextWateringDate(p,cleaned,data.care,today)]))
   // Only remove pending, automatically generated tasks that no longer fit the actual phase.
   const tasks = cleaned.filter(t=>{
     const p=byPlant.get(String(t.plantId)), kind=taskKind(t)
-    if (!p || !kind || t.done || linked.has(t.id)) return true
+    if (!kind || t.done || linked.has(t.id)) return true
+    if (!p) return false
     const phase=phaseOf(p)
     if (phase==='finished') return false
+    if (kind==='watering') return t.wateringSchedule===true && t.date===waterDates.get(String(p.id))
     if (kind==='germination') return germinationForecast(p,guideFor(p))===t.date
     if (kind==='transplant') return !hasProduced(p,guideFor(p)) && ((phase==='unknown' && p.plantingMode!=='seedling') || phase==='seedling' && p.plantingMode==='nursery')
     if (kind==='harvest') {
@@ -185,8 +189,9 @@ export function reconcileCultivationTasks(data, guides, today) {
     const phase=phaseOf(p)
     if (phase==='finished') continue
     const guide=guideFor(p)
-    if ((!p.plantedAt || p.plantedAt<=today) && !has(p,'watering',t=>t.date===today))
-      add(p,'watering',today,'Verificar necessidade de rega de '+p.name,'Rega','Lembrete diário. Verifique a umidade do solo antes de regar.')
+    const waterDate=waterDates.get(String(p.id))
+    if (waterDate && !has(p,'watering',t=>!t.done && t.date===waterDate))
+      add(p,'watering',waterDate,'Verificar necessidade de rega de '+p.name,'Rega','Verifique a umidade do solo antes de regar. Intervalo: '+wateringInterval(p)+(wateringInterval(p)===1?' dia.':' dias.'),{wateringSchedule:true})
     const germination=germinationForecast(p,guide)
     if (germination && !has(p,'germination'))
       add(p,'germination',germination,'Verificar germinação de '+p.name,'Observação','Referência da biblioteca: '+guide.germination+'. Acompanhe a emergência; o prazo pode variar.')

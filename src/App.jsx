@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cultivos, categoriasCultivo } from './data/cultivos'
 import { perfisCultivo } from './data/perfisCultivo'
 import { fontesTecnicas } from './data/fontesTecnicas'
@@ -9,7 +9,8 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import ProductionPlanning from './ProductionPlanning.jsx'
 import { cleanAutomaticTasks, nextRecordId, copyPlantForm, wateringIntervalText } from './plantHelpers.js'
-import { phases, phaseOf, phaseLabel, defaultPhase, propagationMethods, propagationOf, propagationLabel, isSeedStage, findGuide, harvestForecast, harvestForecastAnchor, harvestAnchors, harvestAnchorLabel, resolveHarvestAnchorDate, fullProductionDate, fullProductionForecast, nextHarvestForecast, hasProduced, latestHarvestDate, cycleOf, cycleLabels, durationUnits, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord } from './cultivation.js'
+import { phases, phaseOf, phaseLabel, defaultPhase, propagationMethods, propagationOf, propagationLabel, isSeedStage, findGuide, harvestForecast, harvestForecastAnchor, harvestAnchors, harvestAnchorLabel, resolveHarvestAnchorDate, fullProductionDate, fullProductionForecast, nextHarvestForecast, hasProduced, latestHarvestDate, cycleOf, cycleLabels, durationUnits, reconcileCultivationTasks, units, lossReasons, recordDescription, totalsByUnit, applyCareRecord, deleteCareRecord, taskKind } from './cultivation.js'
+import { buildCalendarNotifications, replaceCalendarNotifications, completeCalendarTask } from './calendar.js'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 const bibliotecaCultivos = cultivos.map(item => {
@@ -75,6 +76,9 @@ export default function App() {
   const [guidesReady, setGuidesReady] = useState(false)
   const [notificationTime, setNotificationTime] = useState(() => localStorage.getItem('meu-plantio-notification-time') || '08:00')
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('meu-plantio-notifications-enabled') === 'true')
+  const [calendarToday,setCalendarToday]=useState(todayISO)
+  const [notificationRefresh,setNotificationRefresh]=useState(0)
+  const notificationQueue=useRef(Promise.resolve())
   const [theme, setTheme] = useState(() => localStorage.getItem('meu-plantio-theme') || 'system')
   const [tab, setTab] = useState('Início')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -120,47 +124,32 @@ export default function App() {
   }, [notificationTime, notificationsEnabled])
   useEffect(() => { loadPlanilhaCultivos().then(setCropGuides).catch(() => setCropGuides([])).finally(()=>setGuidesReady(true)) }, [])
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
-    let cancelled = false
-    const syncNotifications = async () => {
-      try {
-        // Primeiro remove avisos antigos para respeitar desativação,
-        // plantas finalizadas e alterações no horário escolhido.
-        const pending = await LocalNotifications.getPending()
-        const oldIds = pending.notifications
-          .filter(item => item.extra?.kind === 'daily-watering')
-          .map(item => ({ id: item.id }))
-        if (oldIds.length) await LocalNotifications.cancel({ notifications: oldIds })
-        if (cancelled || !notificationsEnabled) return
-
-        const activePlants = data.plants.filter(plant => plant.status !== 'Finalizado')
-        if (!activePlants.length) return
-
-        const permission = await LocalNotifications.checkPermissions()
-        if (cancelled || permission.display !== 'granted') return
-
-        const notifications = activePlants.map(plant => ({
-          id: Math.abs(Number(plant.id) % 2000000000) || 1,
-          title: 'Hora de cuidar do plantio de ' + plant.name,
-          body: 'Verifique a umidade do solo antes de regar.',
-          schedule: { on: { hour: Number(notificationTime.split(':')[0]), minute: Number(notificationTime.split(':')[1]) }, every: 'day', allowWhileIdle: true },
-          extra: { plantId: plant.id, kind: 'daily-watering' }
-        }))
-        if (!cancelled && notifications.length) await LocalNotifications.schedule({ notifications })
-      } catch (error) {
-        console.warn('Não foi possível configurar as notificações locais:', error)
-      }
-    }
-    syncNotifications()
-    return () => { cancelled = true }
-  }, [data.plants, notificationTime, notificationsEnabled])
+    const tick=()=>setCalendarToday(todayISO())
+    const refresh=()=>{tick();setNotificationRefresh(n=>n+1)}
+    const visible=()=>{if(document.visibilityState==='visible') refresh()}
+    const timer=window.setInterval(tick,30000)
+    window.addEventListener('focus',refresh)
+    document.addEventListener('visibilitychange',visible)
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible)}
+  }, [])
   useEffect(() => {
     if (!guidesReady) return
     setData(prev => {
-      const tasks=reconcileCultivationTasks(prev,cropGuides,todayISO())
+      const tasks=reconcileCultivationTasks(prev,cropGuides,calendarToday)
       return tasks===prev.tasks ? prev : {...prev,tasks}
     })
-  }, [data.plants, cropGuides, guidesReady])
+  }, [data.plants,data.tasks,data.care,cropGuides,guidesReady,calendarToday])
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !guidesReady) return
+    let cancelled=false
+    notificationQueue.current=notificationQueue.current.catch(()=>{}).then(async()=>{
+      if(cancelled) return
+      const tasks=reconcileCultivationTasks(data,cropGuides,calendarToday)
+      const notifications=notificationsEnabled?buildCalendarNotifications({...data,tasks},notificationTime):[]
+      await replaceCalendarNotifications(LocalNotifications,notifications,notificationsEnabled,()=>cancelled)
+    }).catch(error=>console.warn('Não foi possível configurar as notificações locais:',error))
+    return ()=>{cancelled=true}
+  }, [data.plants,data.tasks,data.care,cropGuides,guidesReady,calendarToday,notificationTime,notificationsEnabled,notificationRefresh])
   const plants = data.plants
   const selectedPlant = plants.find(p => p.id === selectedId)
   const visiblePlants = useMemo(() => plants.filter(p => {
@@ -168,9 +157,9 @@ export default function App() {
     const status = filter === 'Todas' || (filter === 'Ativos' ? p.status !== 'Finalizado' : p.status === 'Finalizado')
     return match && status
   }), [plants, query, filter])
-  const todayTasks = data.tasks.filter(t => t.date === todayISO() && !t.done)
-  const overdueTasks = data.tasks.filter(t => t.date < todayISO() && !t.done)
-  const upcomingTasks = data.tasks.filter(t => t.date >= todayISO() && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
+  const todayTasks = data.tasks.filter(t => t.date === calendarToday && !t.done)
+  const overdueTasks = data.tasks.filter(t => t.date < calendarToday && !t.done)
+  const upcomingTasks = data.tasks.filter(t => t.date >= calendarToday && !t.done).sort((a,b)=>a.date.localeCompare(b.date))
   const update = (key, value) => setData(prev => ({ ...prev, [key]: value }))
   const changeNotifications = async enabled => {
     if (!enabled) { setNotificationsEnabled(false); return }
@@ -194,9 +183,8 @@ export default function App() {
     if (!window.confirm('Apagar todos os plantios, fotos, cuidados, tarefas, planejamentos de produção contínua, diário e lançamentos financeiros deste aparelho? Essa ação não pode ser desfeita. Faça um backup antes, se quiser guardar seus dados.')) return
     try {
       if (Capacitor.isNativePlatform()) {
-        const pending = await LocalNotifications.getPending()
-        const ids = pending.notifications.map(item => ({ id: item.id }))
-        if (ids.length) await LocalNotifications.cancel({ notifications: ids })
+        notificationQueue.current=notificationQueue.current.catch(()=>{}).then(()=>replaceCalendarNotifications(LocalNotifications,[],false))
+        await notificationQueue.current
       }
       ;['meu-plantio-dados-v2','meu-plantio-plants','meu-plantio-notification-time','meu-plantio-notifications-enabled'].forEach(key => localStorage.removeItem(key))
       setData({ plants:[], care:[], tasks:[], diary:[], expenses:[], revenues:[], productionPlans:[] })
@@ -332,30 +320,24 @@ export default function App() {
     update('tasks', [{ ...taskForm, id:nextRecordId(data.tasks), plantId:Number(taskForm.plantId)||null, done:false }, ...data.tasks])
     setModal('')
   }
-  const toggleTask = (id) => {
-    const task = data.tasks.find(item => item.id === id)
-    if (!task) return
-    const completing = !task.done
-    setData(prev => {
-      const alreadyRecorded = prev.care.some(record => record.taskId === id)
-      const careRecord = completing && task.dailyWatering && !alreadyRecorded ? [{
-        id: Date.now() + 1,
-        taskId: id,
-        plantId: Number(task.plantId),
-        type: 'Rega',
-        date: task.date,
-        notes: 'Registro automático pelo lembrete diário de rega.',
-        createdAt: Date.now()
-      }] : []
-      return {
-        ...prev,
-        tasks: prev.tasks.map(item => item.id === id ? { ...item, done: completing } : item),
-        care: [...careRecord, ...prev.care],
-        plants: careRecord.length ? prev.plants.map(plant => plant.id === Number(task.plantId) ? { ...plant, lastWatered: task.date } : plant) : prev.plants
-      }
-    })
+  const toggleTask = id => {
+    const task=data.tasks.find(t=>t.id===id)
+    if (!task||task.dismissed) return
+    if (task.dailyWatering) {
+      if (task.done) return
+      if (task.date>todayISO()) {window.alert('Esta verificação está programada para uma data futura. Se você regou hoje, registre em Cuidados.');return}
+      if (!window.confirm('Você regou este plantio hoje? Confirme para registrar a rega. Se não foi necessário regar, use a opção de dispensar a tarefa.')) return
+    }
+    setData(prev=>completeCalendarTask(prev,id,todayISO()))
   }
-  const removeTask = (id) => update('tasks', data.tasks.filter(t=>t.id!==id))
+  const removeTask = id => {
+    const task=data.tasks.find(t=>t.id===id)
+    if (!task) return
+    if (taskKind(task)) {
+      if (!window.confirm(task.dailyWatering?'Dispensar esta verificação sem registrar rega? A próxima seguirá o intervalo cadastrado.':'Dispensar esta tarefa automática sem registrar um cuidado?')) return
+      setData(prev=>({...prev,tasks:prev.tasks.map(t=>t.id===id?{...t,done:true,dismissed:true}:t)}))
+    } else setData(prev=>({...prev,tasks:prev.tasks.filter(t=>t.id!==id)}))
+  }
   const openDiary = (plantId='') => { setDiaryForm({ plantId:String(plantId||''), date:todayISO(), title:'', notes:'' }); setModal('diary') }
   const openExpense = () => { setEditingExpenseId(null); setFinanceForm({ plantId:'', date:todayISO(), category:'Sementes', description:'', amount:'', notes:'' }); setModal('expense') }
   const editExpense = item => { setEditingExpenseId(item.id); setFinanceForm({...item,plantId:String(item.plantId||''),amount:String(item.amount)}); setModal('expense') }
@@ -411,7 +393,7 @@ export default function App() {
         <button className="primary-button full-button" onClick={()=>openTask()}><CalendarPlus size={17}/> Adicionar tarefa</button>
         {overdueTasks.length>0 && <TaskSection title="Atrasadas" tasks={overdueTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} overdue/>}
         <TaskSection title="Para hoje" tasks={todayTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
-        <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==todayISO()).slice(0,30)} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
+        <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==calendarToday)} plants={plants} onToggle={toggleTask} onRemove={removeTask}/>
         {!data.tasks.length && <div className="empty"><CalendarDays size={32}/><b>Sua agenda começa aqui</b><p>Crie lembretes de rega, adubação, poda e colheita.</p></div>}
       </section>}
       {tab === 'Diário' && <section><PageTitle eyebrow="MEMÓRIAS DO CULTIVO" title="Diário de cultivo" subtitle="Registre mudanças, fotos e descobertas por escrito."/>
@@ -424,7 +406,7 @@ export default function App() {
       {tab === 'Produção contínua' && <ProductionPlanning plans={data.productionPlans || []} cropGuides={cropGuides} onSave={plan=>update('productionPlans',[plan,...(data.productionPlans||[])])} onUpdate={plans=>update('productionPlans',plans)} onRegisterLot={registerProductionLot}/>}
       {tab === 'Configurações' && <section><PageTitle eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize o aplicativo e cuide dos seus dados."/>
         <div className="detail-note"><b>Aparência</b><p>Escolha como o Meu Plantio deve aparecer neste aparelho.</p><label className="settings-label">Tema do aplicativo<select value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">Seguir tema do celular</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div>
-        <div className="detail-note"><b>Notificações de cuidados</b><p>Escolha o horário em que deseja receber o lembrete diário para verificar a umidade do solo.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações diárias</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>setNotificationTime(e.target.value)}/></label><p className="muted">O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
+        <div className="detail-note"><b>Notificações de cuidados</b><p>Receba um resumo dos cuidados e tarefas no dia programado, no horário escolhido.</p><label className="settings-check"><input type="checkbox" checked={notificationsEnabled} onChange={e=>changeNotifications(e.target.checked)}/> Ativar notificações do calendário</label><label className="settings-label">Horário do lembrete<input type="time" value={notificationTime} disabled={!notificationsEnabled} onChange={e=>{if(e.target.value)setNotificationTime(e.target.value)}}/></label><p className="muted">As verificações recorrentes de rega são programadas para os próximos 60 dias e renovadas ao abrir o app. O aplicativo só solicita a permissão quando você ativa os lembretes. O Android também permite alterar essa autorização nas configurações do aparelho.</p></div>
         <div className="detail-note"><b>Backup dos seus dados</b><p>Seus plantios, fotos, cuidados, colheitas, perdas, tarefas, diário, gastos, receitas e planejamentos de produção contínua ficam armazenados neste aparelho. Exporte uma cópia para guardar em outro local.</p><button className="primary-button full-button" onClick={exportBackup}><ClipboardList size={17}/> Exportar backup</button><label className="settings-label">Restaurar backup<input type="file" accept=".json,application/json" onChange={importBackup}/></label><p className="muted">A restauração substitui os dados atuais deste aparelho. Faça um backup antes de restaurar.</p></div>
         <div className="detail-note"><b>Privacidade e dados</b><p>Consulte como o Meu Plantio utiliza e armazena as informações inseridas no aplicativo.</p><button className="secondary-button full-button" onClick={()=>setTab('Privacidade')}>Ler Política de Privacidade</button><p className="muted">Você também pode apagar todos os dados armazenados localmente neste aparelho.</p><button className="danger-button" onClick={deleteAllLocalData}><Trash2 size={16}/> Apagar todos os meus dados</button></div>
         <button className="primary-button full-button" onClick={()=>setTab('Início')}>Concluir</button></section>}
@@ -620,7 +602,7 @@ function ProductionHistory({title,records,onAdd,onEdit,onDelete}) {
   </section>
 }
 function TaskSection({title,tasks,plants,onToggle,onRemove,overdue}) { return <div className="task-section"><h2 className="subheading">{title} {tasks.length>0&&<span>{tasks.length}</span>}</h2>{tasks.length?tasks.map(t=><TaskRow key={t.id} task={t} plantName={plants.find(p=>p.id===t.plantId)?.name} onToggle={onToggle} onRemove={onRemove} overdue={overdue}/>):<p className="muted">Nenhuma tarefa nesta seção.</p>}</div> }
-function TaskRow({task,plantName,onToggle,onRemove,overdue}) { return <article className={'task-row '+(overdue?'overdue':'')}><button className={'task-check '+(task.done?'done':'')} onClick={()=>onToggle(task.id)} aria-label="Concluir tarefa">{task.done&&<Check size={14}/>}</button><div className="task-copy"><b>{task.title||task.type}</b><span>{plantName||task.type} · {formatDate(task.date)}</span>{task.notes&&<small>{task.notes}</small>}</div>{onRemove&&<button className="mini-action" onClick={()=>onRemove(task.id)} aria-label="Excluir tarefa"><X size={16}/></button>}</article> }
+function TaskRow({task,plantName,onToggle,onRemove,overdue}) { return <article className={'task-row '+(overdue?'overdue':'')}><button className={'task-check '+(task.done?'done':'')} disabled={task.dismissed||task.dailyWatering&&task.done} onClick={()=>onToggle(task.id)} aria-label={task.dismissed?"Tarefa dispensada":task.done?"Reabrir tarefa":"Concluir tarefa"}>{task.done&&<Check size={14}/>}</button><div className="task-copy"><b>{task.title||task.type}</b><span>{plantName||task.type} · {formatDate(task.date)}</span>{task.dismissed&&<small>Dispensada sem registro de cuidado.</small>}{task.notes&&<small>{task.notes}</small>}</div>{onRemove&&<button className="mini-action" onClick={()=>onRemove(task.id)} aria-label="Excluir tarefa"><X size={16}/></button>}</article> }
 function Record({title,date,description}) { return <article className="record-row"><span className="record-icon"><Leaf size={17}/></span><div><b>{title}</b><small>{formatDate(date)}</small>{description&&<p>{description}</p>}</div></article> }
 function FinanceRecord({title,date,description,onEdit,onDelete}) { return <article className="record-row"><span className="record-icon"><ClipboardList size={17}/></span><div style={{flex:1,minWidth:0}}><b>{title}</b><small>{formatDate(date)}</small>{description&&<p>{description}</p>}<div style={{display:'flex',gap:8,marginTop:6}}><button type="button" className="mini-action" onClick={onEdit} aria-label="Editar lançamento"><Pencil size={15}/></button><button type="button" className="mini-action" onClick={onDelete} aria-label="Excluir lançamento"><Trash2 size={15}/></button></div></div></article> }
 function Empty({onAdd}) { return <div className="empty"><span>🌱</span><b>Nenhum plantio por aqui ainda</b><p>Adicione sua primeira planta para começar.</p><button className="primary-button" onClick={onAdd}><Plus size={17}/> Adicionar planta</button></div> }
