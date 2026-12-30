@@ -435,19 +435,19 @@ export default function App() {
       </section>}
       {tab === 'Detalhes' && selectedPlant && <PlantDetails cultivationRegion={cultivationRegion} onRegionSettings={()=>setTab('Configurações')} plant={selectedPlant} productionPlan={findProductionPlan(data,selectedPlant.productionPlanId)} onOpenPlan={()=>setTab('Produção contínua')} onUnlinkLot={()=>unlinkLot(selectedId)} guide={findGuide(cropGuides,selectedPlant)} onHarvest={()=>openCare(selectedId,'Colheita')} onLoss={()=>openCare(selectedId,'Perda')} onEditCare={editCare} onDeleteCare={deleteCare} care={data.care.filter(c=>c.plantId===selectedId)} diary={data.diary.filter(d=>d.plantId===selectedId)} tasks={data.tasks.filter(t=>t.plantId===selectedId)} onBack={()=>setTab('Plantios')} onEdit={()=>openEditPlant(selectedPlant)} onDuplicate={()=>openDuplicatePlant(selectedPlant)} onDelete={()=>deletePlant(selectedId)} onCare={()=>openCare(selectedId)} onTask={()=>openTask(selectedId)} onDiary={()=>openDiary(selectedId)} onTaskDone={toggleTask} onReschedule={id=>openReschedule([id])}/>}
       {tab === 'Detalhes' && !selectedPlant && <Empty onAdd={openNewPlant}/>}
-      {tab === 'Cuidados' && <section><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registre o que você fez pelas suas plantas."/>
+      {tab === 'Cuidados' && <section className="care-page"><PageTitle eyebrow="ROTINA DE CULTIVO" title="Cuidados" subtitle="Registros de manejo e produção."/>
         <button className="primary-button full-button" onClick={()=>openCare() }><Plus size={17}/> Registrar cuidado</button>
         <div className="care-grid">{careTypes.map(({value,icon:Icon})=><div key={value}><Icon/><b>{value}</b><span>{value==='Rega'?'Registre quando molhar suas plantas.':value==='Adubação'?'Acompanhe a nutrição do solo.':value==='Poda'?'Anote podas e manutenção.':value==='Colheita'?'Registre quantidade e unidade colhidas.':value==='Perda'?'Registre perdas e suas causas.':'Anote observações importantes.'}</span></div>)}</div>
         <h2 className="subheading">Histórico de cuidados</h2>
         {data.care.length ? <div className="record-list">{data.care.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(c=><CareRecord key={c.id} record={c} plantName={plants.find(p=>p.id===c.plantId)?.name||'Plantio removido'} onEdit={editCare} onDelete={deleteCare}/>)}</div> : <p className="muted">Seus registros de rega, adubação, poda, colheita e perdas aparecerão aqui.</p>}
       </section>}
-      {tab === 'Calendário' && <section><PageTitle eyebrow="ORGANIZAÇÃO" title="Calendário" subtitle="Planeje os próximos cuidados e tarefas."/>
+      {tab === 'Calendário' && <section className="calendar-page"><PageTitle eyebrow="ORGANIZAÇÃO" title="Calendário" subtitle="Agenda de atividades dos cultivos."/>
         <button className="primary-button full-button" onClick={()=>openTask()}><CalendarPlus size={17}/> Adicionar tarefa</button>
         {reschedulableOverdue.length>0&&<button className="reschedule-review" onClick={()=>openReschedule(reschedulableOverdue.map(t=>t.id))}><Clock3 size={18}/> Revisar tarefas atrasadas ({reschedulableOverdue.length})</button>}
         {overdueTasks.length>0 && <TaskSection title="Atrasadas" tasks={overdueTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])} overdue/>}
         <TaskSection title="Para hoje" tasks={todayTasks} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])}/>
         <TaskSection title="Próximas tarefas" tasks={upcomingTasks.filter(t=>t.date!==calendarToday)} plants={plants} onToggle={toggleTask} onRemove={removeTask} onReschedule={id=>openReschedule([id])}/>
-        {!data.tasks.length && <div className="empty"><CalendarDays size={32}/><b>Sua agenda começa aqui</b><p>Crie lembretes de rega, adubação, poda e colheita.</p></div>}
+        {!data.tasks.length && <div className="empty"><CalendarDays size={32}/><b>Nenhuma tarefa cadastrada</b><p>Crie lembretes de rega, adubação, poda e colheita.</p></div>}
       </section>}
       {tab === 'Diário' && <section><PageTitle eyebrow="MEMÓRIAS DO CULTIVO" title="Diário de cultivo" subtitle="Registre mudanças, fotos e descobertas por escrito."/>
         <button className="primary-button full-button" onClick={()=>openDiary()}><Plus size={17}/> Nova anotação</button>
