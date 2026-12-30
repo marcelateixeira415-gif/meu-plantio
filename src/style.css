@@ -536,3 +536,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .calendar-page .task-row,:root[data-theme="dark"] .care-page .record-row,:root[data-theme="dark"] .care-page .care-grid div{background:transparent;border-color:#405746}
 :root[data-theme="dark"] .calendar-page .task-row.overdue{border-left-color:#ffc2b5}
 :root[data-theme="dark"] .calendar-page .task-copy span,:root[data-theme="dark"] .calendar-page .task-copy small,:root[data-theme="dark"] .care-page .record-row small,:root[data-theme="dark"] .care-page .record-row p,:root[data-theme="dark"] .care-page .care-grid span{color:#c2d1c5}
+
+/* Biblioteca técnica — consulta compacta e expansão por cultivo */
+.cultivation-library-page .page-title h1{font-weight:700;letter-spacing:-.5px}
+.cultivation-library-page .page-title p{font-size:14px}
+.cultivation-library-page .library-summary div{border-radius:6px;padding:14px}
+.cultivation-library-page .library-summary strong{font-size:26px;font-variant-numeric:tabular-nums}
+.cultivation-library-page .library-summary span{font-size:13px;color:#53645a}
+.cultivation-library-page .detail-note{border-radius:6px}
+.cultivation-library-page .detail-note p{font-size:13px}
+.cultivation-library-page .search,.cultivation-library-page .library-filter select{border-radius:6px;min-height:48px}
+.cultivation-library-page .search input,.cultivation-library-page .library-filter select{font-size:15px;min-width:0}
+.cultivation-library-page .library-filter{font-size:14px}
+.cultivation-library-page .library-results{gap:0}
+.cultivation-library-page .library-results>b{font-size:13px;margin:10px 0}
+.cultivation-library-page .library-card{display:block;border:0;border-bottom:1px solid #dbe3dc;border-radius:0;background:transparent;padding:0;box-shadow:none}
+.cultivation-library-page .library-entry-heading{display:flex;align-items:center;gap:12px;padding:14px 2px;min-height:64px;cursor:pointer;list-style:none}
+.cultivation-library-page .library-entry-heading::-webkit-details-marker{display:none}
+.cultivation-library-page .library-entry-title{display:grid;gap:4px;flex:1;min-width:0}
+.cultivation-library-page .library-entry-title b{font-size:16px;overflow-wrap:anywhere}
+.cultivation-library-page .library-entry-title span{font-size:13px;color:#53645a}
+.cultivation-library-page .library-plant-icon{border-radius:6px;color:#28583a}
+.cultivation-library-page .library-chevron{flex:none;color:#53645a}
+.cultivation-library-page .library-card[open] .library-chevron{transform:rotate(90deg)}
+.cultivation-library-page .library-card .library-card-content{display:grid;gap:0;padding:0 4px 16px;min-width:0}
+.cultivation-library-page .library-card-content p{font-size:14px;line-height:1.55;margin:0;padding:8px 0;border-bottom:1px solid #dbe3dc;overflow-wrap:anywhere}
+.cultivation-library-page .library-card-content p strong{font-size:14px}
+.cultivation-library-page .library-card-content a{display:inline-block;margin:4px 8px 4px 0}
+.cultivation-library-page .regional-recommendation{border-radius:6px}
+.cultivation-library-page .library-note{font-size:13px}
+:root[data-theme="dark"] .cultivation-library-page .library-card{background:transparent;border-color:#405746}
+:root[data-theme="dark"] .cultivation-library-page .library-card-content p{border-color:#405746}
+:root[data-theme="dark"] .cultivation-library-page .library-entry-title span,:root[data-theme="dark"] .cultivation-library-page .library-summary span,:root[data-theme="dark"] .cultivation-library-page .library-chevron{color:#c2d1c5}
+:root[data-theme="dark"] .cultivation-library-page .library-plant-icon{color:#b4e4bd}
