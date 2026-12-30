@@ -625,3 +625,37 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 :root[data-theme="dark"] .diary-page .primary-button{background:#28583a}
 :root[data-theme="dark"] .diary-page .diary-card{background:transparent;border-color:#405746}
 :root[data-theme="dark"] .diary-page .diary-card .eyebrow{color:#c2d1c5}
+
+/* Identidade geral — navegação e formulários */
+.topbar{min-height:64px;border-bottom:1px solid #dbe3dc}
+.brand-icon{border-radius:6px;background:#183d30;color:#fff}
+.brand strong{font-size:19px;font-weight:700;letter-spacing:-.3px}
+.icon-button{width:44px;height:44px;border-radius:6px}
+.top-menu{border-radius:8px;box-shadow:0 6px 20px #0002}
+.top-menu button{min-height:48px;font-size:14px;border-radius:4px}
+.bottom-nav{border-top:1px solid #dbe3dc}
+.bottom-nav button{font-size:clamp(10px,2.8vw,12px);color:#53645a;border-top:3px solid transparent;border-radius:0;gap:5px}
+.bottom-nav button.active{color:#183d30;border-top-color:#28583a}
+.fab{background:#183d30;border-radius:8px;box-shadow:0 3px 10px #0002}
+.primary-button{background:#183d30;border-radius:6px;min-height:48px;font-size:14px}
+.secondary-button,.danger-button{border-radius:6px;min-height:44px}
+.page-title h1{font-weight:700;letter-spacing:-.5px}
+.page-title p{font-size:14px;line-height:1.5;color:#53645a}
+.eyebrow{color:#53645a}
+.modal{border-radius:10px;padding:clamp(16px,4vw,22px)}
+.modal label{font-size:14px;line-height:1.4}
+.modal input:not([type="checkbox"]):not([type="radio"]),.modal select,.modal textarea,.settings-page select,.settings-page input:not([type="checkbox"]){border-radius:6px;font-size:16px;min-height:48px;max-width:100%}
+.modal input[type="checkbox"],.settings-page input[type="checkbox"]{accent-color:#28583a}
+.settings-page .detail-note{border-radius:0;border:0;border-bottom:1px solid #dbe3dc;background:transparent;padding:16px 2px}
+.settings-page .detail-note b{font-size:17px}
+.settings-page .detail-note p{font-size:14px;line-height:1.55}
+.settings-page .settings-label,.settings-page .settings-check{font-size:14px}
+.empty{border-radius:6px}
+.empty b{font-size:16px}
+.empty p{font-size:14px;line-height:1.5}
+:root[data-theme="dark"] .brand-icon{background:#28583a;color:#fff}
+:root[data-theme="dark"] .bottom-nav,:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .settings-page .detail-note{border-color:#405746}
+:root[data-theme="dark"] .settings-page .detail-note{background:transparent}
+:root[data-theme="dark"] .bottom-nav button.active{color:#b4e4bd;border-top-color:#b4e4bd}
+:root[data-theme="dark"] .primary-button,:root[data-theme="dark"] .fab{background:#28583a;color:#fff}
+:root[data-theme="dark"] .page-title p,:root[data-theme="dark"] .eyebrow{color:#c2d1c5}
